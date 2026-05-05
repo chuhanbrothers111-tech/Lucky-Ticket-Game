@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Lucky Draw"
+version = "1.0.0"
+id = "artifacts/lucky-draw"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19571
+
+[services.development]
+run = "pnpm --filter @workspace/lucky-draw run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/lucky-draw", "run", "build" ]
+publicDir = "artifacts/lucky-draw/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19571"
+BASE_PATH = "/"

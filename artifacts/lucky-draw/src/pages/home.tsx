@@ -1,0 +1,200 @@
+import { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Play, Tv, Ticket, Coins, Sparkles } from "lucide-react";
+
+export default function Home() {
+  const [points, setPoints] = useState(0);
+  const [tickets, setTickets] = useState(0);
+  const [adsWatched, setAdsWatched] = useState(0);
+  const [message, setMessage] = useState("");
+  const [ticketEarned, setTicketEarned] = useState(false);
+  const [isWatching, setIsWatching] = useState(false);
+  const [isDrawing, setIsDrawing] = useState(false);
+
+  const watchAd = () => {
+    setIsWatching(true);
+    setTimeout(() => {
+      let newPoints = points + 20;
+      setAdsWatched(prev => prev + 1);
+      
+      if (newPoints >= 100) {
+        newPoints -= 100;
+        setTickets(prev => prev + 1);
+        setTicketEarned(true);
+        setTimeout(() => setTicketEarned(false), 2500);
+      }
+      
+      setPoints(newPoints);
+      setIsWatching(false);
+      setMessage(""); // Clear message if playing again
+    }, 500); // Simulate ad delay
+  };
+
+  const draw = () => {
+    if (tickets === 0) {
+      setMessage("No Tickets 😔");
+      return;
+    }
+    
+    setIsDrawing(true);
+    setTimeout(() => {
+      setTickets(prev => prev - 1);
+      if (Math.random() < 1/3) {
+        setMessage("You WON 🎉");
+      } else {
+        setMessage("Try Again 😢");
+      }
+      setIsDrawing(false);
+    }, 800); // Spin time
+  };
+
+  return (
+    <div className="min-h-[100dvh] w-full flex items-center justify-center bg-[#09090b] text-foreground p-4 relative overflow-hidden">
+      {/* Background glow effects */}
+      <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/20 rounded-full blur-[120px] -z-10 pointer-events-none" />
+      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-accent/20 rounded-full blur-[120px] -z-10 pointer-events-none" />
+
+      <div className="w-full max-w-md relative z-10">
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="bg-card/50 backdrop-blur-xl border border-white/10 p-8 rounded-3xl shadow-2xl relative overflow-hidden"
+        >
+          {/* Header */}
+          <div className="text-center mb-8">
+            <h1 className="text-4xl font-black mb-2 bg-gradient-to-br from-primary via-accent to-primary bg-clip-text text-transparent flex items-center justify-center gap-2">
+              <Sparkles className="w-8 h-8 text-accent" />
+              Lucky Draw
+            </h1>
+            <p className="text-muted-foreground font-medium flex items-center justify-center gap-2">
+              <Tv className="w-4 h-4" /> 
+              Watched: <span data-testid="text-ads-watched" className="text-white font-bold">{adsWatched}</span>
+            </p>
+          </div>
+
+          {/* Tickets Display */}
+          <div className="bg-black/40 rounded-2xl p-6 mb-8 border border-white/5 relative overflow-hidden group">
+            <div className="absolute inset-0 bg-gradient-to-br from-primary/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+            <div className="text-center relative z-10">
+              <p className="text-sm text-muted-foreground uppercase tracking-wider font-bold mb-1">Your Tickets</p>
+              <motion.div 
+                key={tickets}
+                initial={{ scale: 0.8, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                className="flex items-center justify-center gap-3 text-5xl font-black text-white"
+                data-testid="text-tickets"
+              >
+                <Ticket className="w-10 h-10 text-primary drop-shadow-[0_0_15px_rgba(255,105,180,0.5)]" />
+                {tickets}
+              </motion.div>
+            </div>
+          </div>
+
+          {/* Points Progress */}
+          <div className="mb-8">
+            <div className="flex justify-between text-sm font-bold mb-3">
+              <span className="text-muted-foreground flex items-center gap-1.5"><Coins className="w-4 h-4 text-accent" /> Points</span>
+              <span data-testid="text-points" className="text-white">{points} / 100</span>
+            </div>
+            <div className="h-4 bg-black/60 rounded-full overflow-hidden border border-white/5 relative">
+              <motion.div 
+                className="absolute top-0 left-0 bottom-0 bg-gradient-to-r from-accent/80 to-accent rounded-full shadow-[0_0_10px_rgba(255,215,0,0.5)]"
+                initial={{ width: 0 }}
+                animate={{ width: `${points}%` }}
+                transition={{ type: "spring", stiffness: 50, damping: 15 }}
+              />
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="space-y-4">
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={watchAd}
+              disabled={isWatching}
+              className="w-full py-4 px-6 rounded-2xl bg-secondary hover:bg-secondary/80 border border-white/10 text-white font-bold text-lg flex items-center justify-center gap-2 transition-colors relative overflow-hidden"
+              data-testid="button-watch-ad"
+            >
+              {isWatching ? (
+                <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: "linear" }}>
+                  <Tv className="w-5 h-5" />
+                </motion.div>
+              ) : (
+                <><Tv className="w-5 h-5 text-muted-foreground" /> Watch Ad for Points</>
+              )}
+            </motion.button>
+
+            <motion.button
+              whileHover={tickets > 0 ? { scale: 1.02, boxShadow: "0 0 25px rgba(255,105,180,0.6)" } : {}}
+              whileTap={tickets > 0 ? { scale: 0.98 } : {}}
+              onClick={draw}
+              disabled={isDrawing}
+              animate={tickets > 0 ? { boxShadow: ["0 0 15px rgba(255,105,180,0.3)", "0 0 25px rgba(255,105,180,0.6)", "0 0 15px rgba(255,105,180,0.3)"] } : {}}
+              transition={{ boxShadow: { repeat: Infinity, duration: 2 } }}
+              className="w-full py-4 px-6 rounded-2xl bg-primary hover:bg-primary/90 text-primary-foreground font-black text-lg flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(255,105,180,0.3)] transition-all"
+              data-testid="button-draw"
+            >
+              {isDrawing ? (
+                <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 0.5, ease: "linear" }}>
+                  <Play className="w-5 h-5" />
+                </motion.div>
+              ) : (
+                <><Play className="w-5 h-5 fill-current" /> Try Your Luck</>
+              )}
+            </motion.button>
+          </div>
+
+          {/* Flash Messages */}
+          <AnimatePresence mode="wait">
+            {ticketEarned && (
+              <motion.div
+                initial={{ opacity: 0, y: -20, scale: 0.8 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -20 }}
+                className="absolute top-4 left-1/2 -translate-x-1/2 bg-accent text-accent-foreground px-6 py-2 rounded-full font-bold shadow-[0_0_20px_rgba(255,215,0,0.5)] whitespace-nowrap flex items-center gap-2 z-50 border border-accent/50"
+              >
+                🎟️ Ticket earned!
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.div>
+
+        {/* Result Message Overlay */}
+        <AnimatePresence>
+          {message && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 z-40 flex items-center justify-center rounded-3xl overflow-hidden"
+            >
+              <div className="bg-black/90 absolute inset-0 backdrop-blur-md" onClick={() => setMessage("")} style={{ pointerEvents: 'auto' }} />
+              <div className="relative z-50 text-center p-6">
+                <motion.div 
+                  initial={{ y: 30, scale: 0.5, opacity: 0 }}
+                  animate={{ y: 0, scale: 1, opacity: 1 }}
+                  transition={{ type: "spring", damping: 15 }}
+                  className="text-5xl font-black mb-8 text-white drop-shadow-[0_0_25px_rgba(255,255,255,0.6)]"
+                  data-testid="text-result"
+                >
+                  {message}
+                </motion.div>
+                <motion.button 
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 0.3 }}
+                  onClick={() => setMessage("")}
+                  className="px-8 py-3 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold backdrop-blur-md border border-white/20 pointer-events-auto transition-colors"
+                >
+                  Continue
+                </motion.button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+      </div>
+    </div>
+  );
+}
