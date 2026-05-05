@@ -14,3 +14,57 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Returns user data, creating the user if they don't exist
+ * @summary Get or create user
+ */
+export const GetUserParams = zod.object({
+  username: zod.coerce.string(),
+});
+
+export const GetUserResponse = zod.object({
+  id: zod.number(),
+  username: zod.string(),
+  points: zod.number(),
+  tickets: zod.number(),
+  ads_watched: zod.number(),
+});
+
+/**
+ * Awards 20 points and auto-converts to ticket when 100 points reached
+ * @summary Watch an ad
+ */
+export const WatchAdParams = zod.object({
+  username: zod.coerce.string(),
+});
+
+export const WatchAdResponse = zod.object({
+  user: zod.object({
+    id: zod.number(),
+    username: zod.string(),
+    points: zod.number(),
+    tickets: zod.number(),
+    ads_watched: zod.number(),
+  }),
+  ticket_earned: zod.boolean(),
+});
+
+/**
+ * Uses 1 ticket, returns win/lose/no_tickets result
+ * @summary Play the lucky draw
+ */
+export const DrawParams = zod.object({
+  username: zod.coerce.string(),
+});
+
+export const DrawResponse = zod.object({
+  user: zod.object({
+    id: zod.number(),
+    username: zod.string(),
+    points: zod.number(),
+    tickets: zod.number(),
+    ads_watched: zod.number(),
+  }),
+  result: zod.enum(["won", "lost", "no_tickets"]),
+});

@@ -5,15 +5,23 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  DrawResponse,
+  HealthStatus,
+  User,
+  WatchAdResponse,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
 import type { ErrorType } from "../custom-fetch";
@@ -99,3 +107,249 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * Returns user data, creating the user if they don't exist
+ * @summary Get or create user
+ */
+export const getGetUserUrl = (username: string) => {
+  return `/api/users/${username}`;
+};
+
+export const getUser = async (
+  username: string,
+  options?: RequestInit,
+): Promise<User> => {
+  return customFetch<User>(getGetUserUrl(username), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetUserQueryKey = (username: string) => {
+  return [`/api/users/${username}`] as const;
+};
+
+export const getGetUserQueryOptions = <
+  TData = Awaited<ReturnType<typeof getUser>>,
+  TError = ErrorType<unknown>,
+>(
+  username: string,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getUser>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetUserQueryKey(username);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getUser>>> = ({
+    signal,
+  }) => getUser(username, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!username,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getUser>>, TError, TData> & {
+    queryKey: QueryKey;
+  };
+};
+
+export type GetUserQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getUser>>
+>;
+export type GetUserQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get or create user
+ */
+
+export function useGetUser<
+  TData = Awaited<ReturnType<typeof getUser>>,
+  TError = ErrorType<unknown>,
+>(
+  username: string,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getUser>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetUserQueryOptions(username, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Awards 20 points and auto-converts to ticket when 100 points reached
+ * @summary Watch an ad
+ */
+export const getWatchAdUrl = (username: string) => {
+  return `/api/users/${username}/watch-ad`;
+};
+
+export const watchAd = async (
+  username: string,
+  options?: RequestInit,
+): Promise<WatchAdResponse> => {
+  return customFetch<WatchAdResponse>(getWatchAdUrl(username), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getWatchAdMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof watchAd>>,
+    TError,
+    { username: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof watchAd>>,
+  TError,
+  { username: string },
+  TContext
+> => {
+  const mutationKey = ["watchAd"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof watchAd>>,
+    { username: string }
+  > = (props) => {
+    const { username } = props ?? {};
+
+    return watchAd(username, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type WatchAdMutationResult = NonNullable<
+  Awaited<ReturnType<typeof watchAd>>
+>;
+
+export type WatchAdMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Watch an ad
+ */
+export const useWatchAd = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof watchAd>>,
+    TError,
+    { username: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof watchAd>>,
+  TError,
+  { username: string },
+  TContext
+> => {
+  return useMutation(getWatchAdMutationOptions(options));
+};
+
+/**
+ * Uses 1 ticket, returns win/lose/no_tickets result
+ * @summary Play the lucky draw
+ */
+export const getDrawUrl = (username: string) => {
+  return `/api/users/${username}/draw`;
+};
+
+export const draw = async (
+  username: string,
+  options?: RequestInit,
+): Promise<DrawResponse> => {
+  return customFetch<DrawResponse>(getDrawUrl(username), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getDrawMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof draw>>,
+    TError,
+    { username: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof draw>>,
+  TError,
+  { username: string },
+  TContext
+> => {
+  const mutationKey = ["draw"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof draw>>,
+    { username: string }
+  > = (props) => {
+    const { username } = props ?? {};
+
+    return draw(username, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DrawMutationResult = NonNullable<Awaited<ReturnType<typeof draw>>>;
+
+export type DrawMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Play the lucky draw
+ */
+export const useDraw = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof draw>>,
+    TError,
+    { username: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof draw>>,
+  TError,
+  { username: string },
+  TContext
+> => {
+  return useMutation(getDrawMutationOptions(options));
+};

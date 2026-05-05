@@ -6,4 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./drawResponse";
+export * from "./drawResponseResult";
 export * from "./healthStatus";
+export * from "./user";
+export * from "./watchAdResponse";

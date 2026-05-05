@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: users
+    description: User operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,63 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /users/{username}:
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: Get or create user
+      description: Returns user data, creating the user if they don't exist
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+  /users/{username}/watch-ad:
+    post:
+      operationId: watchAd
+      tags: [users]
+      summary: Watch an ad
+      description: Awards 20 points and auto-converts to ticket when 100 points reached
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated user with ticket earned flag
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatchAdResponse"
+  /users/{username}/draw:
+    post:
+      operationId: draw
+      tags: [users]
+      summary: Play the lucky draw
+      description: Uses 1 ticket, returns win/lose/no_tickets result
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Draw result with updated user data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrawResponse"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +92,43 @@ components:
           type: string
       required:
         - status
-
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        points:
+          type: integer
+        tickets:
+          type: integer
+        ads_watched:
+          type: integer
+      required:
+        - id
+        - username
+        - points
+        - tickets
+        - ads_watched
+    WatchAdResponse:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        ticket_earned:
+          type: boolean
+      required:
+        - user
+        - ticket_earned
+    DrawResponse:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        result:
+          type: string
+          enum: [won, lost, no_tickets]
+      required:
+        - user
+        - result

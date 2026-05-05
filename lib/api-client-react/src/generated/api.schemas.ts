@@ -8,3 +8,30 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface User {
+  id: number;
+  username: string;
+  points: number;
+  tickets: number;
+  ads_watched: number;
+}
+
+export interface WatchAdResponse {
+  user: User;
+  ticket_earned: boolean;
+}
+
+export type DrawResponseResult =
+  (typeof DrawResponseResult)[keyof typeof DrawResponseResult];
+
+export const DrawResponseResult = {
+  won: "won",
+  lost: "lost",
+  no_tickets: "no_tickets",
+} as const;
+
+export interface DrawResponse {
+  user: User;
+  result: DrawResponseResult;
+}
