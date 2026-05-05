@@ -12,4 +12,6 @@ export interface User {
   points: number;
   tickets: number;
   ads_watched: number;
+  referral_code: string;
+  referred_by?: string | null;
 }

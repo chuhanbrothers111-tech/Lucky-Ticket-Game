@@ -26,6 +26,25 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /users:
+    post:
+      operationId: registerUser
+      tags: [users]
+      summary: Register or log in a user
+      description: Creates a new user or logs in an existing one. Applies referral bonus on first-time registration.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterUserBody"
+      responses:
+        "200":
+          description: Registration result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterUserResponse"
   /users/{username}:
     get:
       operationId: getUser
@@ -105,12 +124,40 @@ components:
           type: integer
         ads_watched:
           type: integer
+        referral_code:
+          type: string
+        referred_by:
+          type: string
+          nullable: true
       required:
         - id
         - username
         - points
         - tickets
         - ads_watched
+        - referral_code
+    RegisterUserBody:
+      type: object
+      properties:
+        username:
+          type: string
+        referral_code:
+          type: string
+      required:
+        - username
+    RegisterUserResponse:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        is_new_user:
+          type: boolean
+        bonus_applied:
+          type: boolean
+      required:
+        - user
+        - is_new_user
+        - bonus_applied
     WatchAdResponse:
       type: object
       properties:

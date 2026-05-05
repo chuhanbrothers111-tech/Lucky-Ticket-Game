@@ -15,6 +15,19 @@ export interface User {
   points: number;
   tickets: number;
   ads_watched: number;
+  referral_code: string;
+  referred_by?: string | null;
+}
+
+export interface RegisterUserBody {
+  username: string;
+  referral_code?: string;
+}
+
+export interface RegisterUserResponse {
+  user: User;
+  is_new_user: boolean;
+  bonus_applied: boolean;
 }
 
 export interface WatchAdResponse {

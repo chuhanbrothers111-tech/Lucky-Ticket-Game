@@ -9,5 +9,7 @@
 export * from "./drawResponse";
 export * from "./drawResponseResult";
 export * from "./healthStatus";
+export * from "./registerUserBody";
+export * from "./registerUserResponse";
 export * from "./user";
 export * from "./watchAdResponse";

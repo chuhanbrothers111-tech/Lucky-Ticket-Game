@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Play, Tv, Ticket, Coins, Sparkles, LogOut } from "lucide-react";
+import { Play, Tv, Ticket, Coins, Sparkles, LogOut, Copy, Check } from "lucide-react";
 import { useGetUser, useWatchAd, useDraw } from "@workspace/api-client-react";
-import { useQueryClient, useQuery } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { getGetUserQueryKey } from "@workspace/api-client-react";
 
 interface HomeProps {
@@ -16,6 +16,7 @@ export default function Home({ username, onLogout }: HomeProps) {
   const [ticketEarned, setTicketEarned] = useState(false);
   const [isWatching, setIsWatching] = useState(false);
   const [isDrawing, setIsDrawing] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const { data: user, isLoading } = useGetUser(username, {
     query: { queryKey: getGetUserQueryKey(username) },
@@ -58,6 +59,13 @@ export default function Home({ username, onLogout }: HomeProps) {
   const points = user?.points ?? 0;
   const tickets = user?.tickets ?? 0;
   const adsWatched = user?.ads_watched ?? 0;
+  const referralCode = user?.referral_code ?? "…";
+
+  function copyReferralCode() {
+    navigator.clipboard.writeText(referralCode);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
 
   return (
     <div className="min-h-[100dvh] w-full flex items-center justify-center bg-[#09090b] text-foreground p-4 relative overflow-hidden">
@@ -71,7 +79,7 @@ export default function Home({ username, onLogout }: HomeProps) {
           className="bg-card/50 backdrop-blur-xl border border-white/10 p-8 rounded-3xl shadow-2xl relative overflow-hidden"
         >
           {/* Header */}
-          <div className="text-center mb-8">
+          <div className="text-center mb-6">
             <h1 className="text-4xl font-black mb-2 bg-gradient-to-br from-primary via-accent to-primary bg-clip-text text-transparent flex items-center justify-center gap-2">
               <Sparkles className="w-8 h-8 text-accent" />
               Lucky Draw
@@ -104,8 +112,60 @@ export default function Home({ username, onLogout }: HomeProps) {
             </p>
           </div>
 
+          {/* Referral Code Card */}
+          <div className="bg-black/40 rounded-2xl px-5 py-4 mb-6 border border-accent/20 relative overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-r from-accent/5 to-primary/5 pointer-events-none" />
+            <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold mb-2">
+              Your Referral Code
+            </p>
+            <div className="flex items-center justify-between gap-3">
+              <span
+                data-testid="text-referral-code"
+                className="text-2xl font-black tracking-[0.2em] text-accent drop-shadow-[0_0_8px_rgba(255,215,0,0.4)]"
+              >
+                {isLoading ? "……" : referralCode}
+              </span>
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={copyReferralCode}
+                disabled={isLoading}
+                data-testid="button-copy-referral"
+                title="Copy referral code"
+                className="flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl bg-accent/20 hover:bg-accent/30 text-accent border border-accent/30 transition-all disabled:opacity-50"
+              >
+                <AnimatePresence mode="wait">
+                  {copied ? (
+                    <motion.span
+                      key="check"
+                      initial={{ opacity: 0, scale: 0.8 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="flex items-center gap-1"
+                    >
+                      <Check className="w-3.5 h-3.5" /> Copied!
+                    </motion.span>
+                  ) : (
+                    <motion.span
+                      key="copy"
+                      initial={{ opacity: 0, scale: 0.8 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="flex items-center gap-1"
+                    >
+                      <Copy className="w-3.5 h-3.5" /> Copy
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </motion.button>
+            </div>
+            <p className="text-xs text-muted-foreground mt-2">
+              Share this code — you both get <span className="text-accent font-bold">+50 points</span> when someone joins!
+            </p>
+          </div>
+
           {/* Tickets Display */}
-          <div className="bg-black/40 rounded-2xl p-6 mb-8 border border-white/5 relative overflow-hidden group">
+          <div className="bg-black/40 rounded-2xl p-6 mb-6 border border-white/5 relative overflow-hidden group">
             <div className="absolute inset-0 bg-gradient-to-br from-primary/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
             <div className="text-center relative z-10">
               <p className="text-sm text-muted-foreground uppercase tracking-wider font-bold mb-1">
@@ -125,7 +185,7 @@ export default function Home({ username, onLogout }: HomeProps) {
           </div>
 
           {/* Points Progress */}
-          <div className="mb-8">
+          <div className="mb-6">
             <div className="flex justify-between text-sm font-bold mb-3">
               <span className="text-muted-foreground flex items-center gap-1.5">
                 <Coins className="w-4 h-4 text-accent" /> Points
@@ -162,9 +222,7 @@ export default function Home({ username, onLogout }: HomeProps) {
                   <Tv className="w-5 h-5" />
                 </motion.div>
               ) : (
-                <>
-                  <Tv className="w-5 h-5 text-muted-foreground" /> Watch Ad for Points
-                </>
+                <><Tv className="w-5 h-5 text-muted-foreground" /> Watch Ad for Points</>
               )}
             </motion.button>
 
@@ -175,13 +233,7 @@ export default function Home({ username, onLogout }: HomeProps) {
               disabled={isDrawing || isLoading}
               animate={
                 tickets > 0
-                  ? {
-                      boxShadow: [
-                        "0 0 15px rgba(255,105,180,0.3)",
-                        "0 0 25px rgba(255,105,180,0.6)",
-                        "0 0 15px rgba(255,105,180,0.3)",
-                      ],
-                    }
+                  ? { boxShadow: ["0 0 15px rgba(255,105,180,0.3)", "0 0 25px rgba(255,105,180,0.6)", "0 0 15px rgba(255,105,180,0.3)"] }
                   : {}
               }
               transition={{ boxShadow: { repeat: Infinity, duration: 2 } }}
@@ -196,9 +248,7 @@ export default function Home({ username, onLogout }: HomeProps) {
                   <Play className="w-5 h-5" />
                 </motion.div>
               ) : (
-                <>
-                  <Play className="w-5 h-5 fill-current" /> Try Your Luck
-                </>
+                <><Play className="w-5 h-5 fill-current" /> Try Your Luck</>
               )}
             </motion.button>
           </div>

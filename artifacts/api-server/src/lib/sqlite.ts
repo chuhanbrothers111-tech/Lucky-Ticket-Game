@@ -17,12 +17,33 @@ db.exec(`
   )
 `);
 
+// Migrations for referral columns — safe to run on existing databases
+try { db.exec(`ALTER TABLE users ADD COLUMN referral_code TEXT`); } catch {}
+try { db.exec(`ALTER TABLE users ADD COLUMN referred_by TEXT`); } catch {}
+
+// Generate codes for any existing users who don't have one yet
+const usersWithoutCode = db
+  .prepare("SELECT username FROM users WHERE referral_code IS NULL")
+  .all() as { username: string }[];
+for (const row of usersWithoutCode) {
+  db.prepare("UPDATE users SET referral_code = ? WHERE username = ?").run(
+    generateCode(),
+    row.username
+  );
+}
+
+function generateCode(): string {
+  return Math.random().toString(36).substring(2, 8).toUpperCase();
+}
+
 export interface User {
   id: number;
   username: string;
   points: number;
   tickets: number;
   ads_watched: number;
+  referral_code: string;
+  referred_by: string | null;
 }
 
 export function getOrCreateUser(username: string): User {
@@ -33,12 +54,52 @@ export function getOrCreateUser(username: string): User {
   if (existing) return existing;
 
   db.prepare(
-    "INSERT INTO users (username, points, tickets, ads_watched) VALUES (?, 0, 0, 0)"
-  ).run(username);
+    "INSERT INTO users (username, points, tickets, ads_watched, referral_code) VALUES (?, 0, 0, 0, ?)"
+  ).run(username, generateCode());
 
-  return db
+  return db.prepare("SELECT * FROM users WHERE username = ?").get(username) as User;
+}
+
+export interface RegisterResult {
+  user: User;
+  is_new_user: boolean;
+  bonus_applied: boolean;
+}
+
+export function registerUser(username: string, referralCode?: string): RegisterResult {
+  const existing = db
     .prepare("SELECT * FROM users WHERE username = ?")
-    .get(username) as User;
+    .get(username) as User | undefined;
+
+  if (existing) {
+    // Returning user — no bonus, just log them in
+    return { user: existing, is_new_user: false, bonus_applied: false };
+  }
+
+  // New user — create account
+  const newCode = generateCode();
+  db.prepare(
+    "INSERT INTO users (username, points, tickets, ads_watched, referral_code) VALUES (?, 0, 0, 0, ?)"
+  ).run(username, newCode);
+
+  let bonus_applied = false;
+
+  if (referralCode) {
+    const referrer = db
+      .prepare("SELECT * FROM users WHERE referral_code = ?")
+      .get(referralCode.toUpperCase().trim()) as User | undefined;
+
+    if (referrer && referrer.username !== username) {
+      // Award +50 points to both the new user and the referrer
+      db.prepare("UPDATE users SET points = points + 50 WHERE username = ?").run(username);
+      db.prepare("UPDATE users SET points = points + 50 WHERE username = ?").run(referrer.username);
+      db.prepare("UPDATE users SET referred_by = ? WHERE username = ?").run(referrer.username, username);
+      bonus_applied = true;
+    }
+  }
+
+  const newUser = db.prepare("SELECT * FROM users WHERE username = ?").get(username) as User;
+  return { user: newUser, is_new_user: true, bonus_applied };
 }
 
 export function watchAd(username: string): { user: User; ticket_earned: boolean } {
@@ -57,10 +118,7 @@ export function watchAd(username: string): { user: User; ticket_earned: boolean 
     "UPDATE users SET points = ?, tickets = ?, ads_watched = ads_watched + 1 WHERE username = ?"
   ).run(newPoints, newTickets, username);
 
-  const updated = db
-    .prepare("SELECT * FROM users WHERE username = ?")
-    .get(username) as User;
-
+  const updated = db.prepare("SELECT * FROM users WHERE username = ?").get(username) as User;
   return { user: updated, ticket_earned };
 }
 
@@ -72,13 +130,9 @@ export function draw(username: string): { user: User; result: "won" | "lost" | "
   }
 
   db.prepare("UPDATE users SET tickets = tickets - 1 WHERE username = ?").run(username);
-
   const result: "won" | "lost" = Math.random() < 1 / 3 ? "won" : "lost";
 
-  const updated = db
-    .prepare("SELECT * FROM users WHERE username = ?")
-    .get(username) as User;
-
+  const updated = db.prepare("SELECT * FROM users WHERE username = ?").get(username) as User;
   return { user: updated, result };
 }
 

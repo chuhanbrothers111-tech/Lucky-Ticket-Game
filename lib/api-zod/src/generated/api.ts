@@ -16,6 +16,29 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
+ * Creates a new user or logs in an existing one. Applies referral bonus on first-time registration.
+ * @summary Register or log in a user
+ */
+export const RegisterUserBody = zod.object({
+  username: zod.string(),
+  referral_code: zod.string().optional(),
+});
+
+export const RegisterUserResponse = zod.object({
+  user: zod.object({
+    id: zod.number(),
+    username: zod.string(),
+    points: zod.number(),
+    tickets: zod.number(),
+    ads_watched: zod.number(),
+    referral_code: zod.string(),
+    referred_by: zod.string().nullish(),
+  }),
+  is_new_user: zod.boolean(),
+  bonus_applied: zod.boolean(),
+});
+
+/**
  * Returns user data, creating the user if they don't exist
  * @summary Get or create user
  */
@@ -29,6 +52,8 @@ export const GetUserResponse = zod.object({
   points: zod.number(),
   tickets: zod.number(),
   ads_watched: zod.number(),
+  referral_code: zod.string(),
+  referred_by: zod.string().nullish(),
 });
 
 /**
@@ -46,6 +71,8 @@ export const WatchAdResponse = zod.object({
     points: zod.number(),
     tickets: zod.number(),
     ads_watched: zod.number(),
+    referral_code: zod.string(),
+    referred_by: zod.string().nullish(),
   }),
   ticket_earned: zod.boolean(),
 });
@@ -65,6 +92,8 @@ export const DrawResponse = zod.object({
     points: zod.number(),
     tickets: zod.number(),
     ads_watched: zod.number(),
+    referral_code: zod.string(),
+    referred_by: zod.string().nullish(),
   }),
   result: zod.enum(["won", "lost", "no_tickets"]),
 });

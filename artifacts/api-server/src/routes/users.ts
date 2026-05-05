@@ -1,7 +1,22 @@
 import { Router, type IRouter } from "express";
-import { getOrCreateUser, watchAd, draw } from "../lib/sqlite.js";
+import { getOrCreateUser, watchAd, draw, registerUser } from "../lib/sqlite.js";
 
 const router: IRouter = Router();
+
+router.post("/users", (req, res) => {
+  const { username, referral_code } = req.body as {
+    username?: string;
+    referral_code?: string;
+  };
+
+  if (!username || typeof username !== "string" || username.trim().length < 2) {
+    res.status(400).json({ error: "Invalid username" });
+    return;
+  }
+
+  const result = registerUser(username.trim(), referral_code);
+  res.json(result);
+});
 
 router.get("/users/:username", (req, res) => {
   const user = getOrCreateUser(req.params.username);
