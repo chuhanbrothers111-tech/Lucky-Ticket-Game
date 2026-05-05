@@ -4,6 +4,7 @@ import { Play, Tv, Ticket, Coins, Sparkles, LogOut, Copy, Check } from "lucide-r
 import { useGetUser, useWatchAd, useDraw } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetUserQueryKey } from "@workspace/api-client-react";
+import { useAdSystem } from "@/hooks/use-ad-system";
 
 interface HomeProps {
   username: string;
@@ -14,7 +15,6 @@ export default function Home({ username, onLogout }: HomeProps) {
   const queryClient = useQueryClient();
   const [message, setMessage] = useState("");
   const [ticketEarned, setTicketEarned] = useState(false);
-  const [isWatching, setIsWatching] = useState(false);
   const [isDrawing, setIsDrawing] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -24,7 +24,6 @@ export default function Home({ username, onLogout }: HomeProps) {
 
   const watchAdMutation = useWatchAd({
     mutation: {
-      onMutate: () => setIsWatching(true),
       onSuccess: (data) => {
         queryClient.setQueryData(getGetUserQueryKey(username), data.user);
         if (data.ticket_earned) {
@@ -32,10 +31,13 @@ export default function Home({ username, onLogout }: HomeProps) {
           setTimeout(() => setTicketEarned(false), 2500);
         }
         setMessage("");
-        setIsWatching(false);
       },
-      onError: () => setIsWatching(false),
     },
+  });
+
+  const adSystem = useAdSystem({
+    duration: 5,
+    onAdComplete: () => watchAdMutation.mutate({ username }),
   });
 
   const drawMutation = useDraw({
@@ -206,24 +208,56 @@ export default function Home({ username, onLogout }: HomeProps) {
 
           {/* Actions */}
           <div className="space-y-4">
+            {/* Watch Ad button — countdown + progress bar when active */}
             <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => watchAdMutation.mutate({ username })}
-              disabled={isWatching || isLoading}
-              className="w-full py-4 px-6 rounded-2xl bg-secondary hover:bg-secondary/80 border border-white/10 text-white font-bold text-lg flex items-center justify-center gap-2 transition-colors relative overflow-hidden disabled:opacity-60"
+              whileHover={!adSystem.isWatching && !isLoading ? { scale: 1.02 } : {}}
+              whileTap={!adSystem.isWatching && !isLoading ? { scale: 0.98 } : {}}
+              onClick={adSystem.startAd}
+              disabled={adSystem.isWatching || isLoading}
+              className="w-full py-4 px-6 rounded-2xl bg-secondary border border-white/10 text-white font-bold text-lg flex items-center justify-center gap-2 transition-colors relative overflow-hidden disabled:cursor-not-allowed"
               data-testid="button-watch-ad"
             >
-              {isWatching ? (
-                <motion.div
-                  animate={{ rotate: 360 }}
-                  transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
-                >
-                  <Tv className="w-5 h-5" />
-                </motion.div>
-              ) : (
-                <><Tv className="w-5 h-5 text-muted-foreground" /> Watch Ad for Points</>
-              )}
+              {/* Progress bar that fills behind the button content */}
+              <AnimatePresence>
+                {adSystem.isWatching && (
+                  <motion.div
+                    key="ad-progress"
+                    className="absolute inset-0 bg-gradient-to-r from-accent/30 to-accent/10 origin-left"
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: adSystem.progress / 100 }}
+                    transition={{ duration: 0.4, ease: "linear" }}
+                    style={{ transformOrigin: "left" }}
+                  />
+                )}
+              </AnimatePresence>
+
+              {/* Button label */}
+              <span className="relative z-10 flex items-center gap-2">
+                {adSystem.isWatching ? (
+                  <>
+                    <motion.div
+                      animate={{ rotate: 360 }}
+                      transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
+                    >
+                      <Tv className="w-5 h-5 text-accent" />
+                    </motion.div>
+                    <span data-testid="text-ad-status">
+                      Watching Ad...
+                    </span>
+                    <motion.span
+                      key={adSystem.countdown}
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="ml-1 text-accent font-black tabular-nums"
+                      data-testid="text-ad-countdown"
+                    >
+                      {adSystem.countdown}s
+                    </motion.span>
+                  </>
+                ) : (
+                  <><Tv className="w-5 h-5 text-muted-foreground" /> Watch Ad for Points</>
+                )}
+              </span>
             </motion.button>
 
             <motion.button
