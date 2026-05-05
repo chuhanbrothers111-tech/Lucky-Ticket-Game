@@ -17,6 +17,16 @@ db.exec(`
   )
 `);
 
+// draw_history table
+db.exec(`
+  CREATE TABLE IF NOT EXISTS draw_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL,
+    result TEXT NOT NULL CHECK(result IN ('won', 'lost')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )
+`);
+
 // Migrations for referral columns — safe to run on existing databases
 try { db.exec(`ALTER TABLE users ADD COLUMN referral_code TEXT`); } catch {}
 try { db.exec(`ALTER TABLE users ADD COLUMN referred_by TEXT`); } catch {}
@@ -34,6 +44,13 @@ for (const row of usersWithoutCode) {
 
 function generateCode(): string {
   return Math.random().toString(36).substring(2, 8).toUpperCase();
+}
+
+export interface DrawEntry {
+  id: number;
+  username: string;
+  result: "won" | "lost";
+  created_at: string;
 }
 
 export interface User {
@@ -132,8 +149,29 @@ export function draw(username: string): { user: User; result: "won" | "lost" | "
   db.prepare("UPDATE users SET tickets = tickets - 1 WHERE username = ?").run(username);
   const result: "won" | "lost" = Math.random() < 1 / 3 ? "won" : "lost";
 
+  // Save to history
+  db.prepare(
+    "INSERT INTO draw_history (username, result) VALUES (?, ?)"
+  ).run(username, result);
+
   const updated = db.prepare("SELECT * FROM users WHERE username = ?").get(username) as User;
   return { user: updated, result };
+}
+
+export function getDrawHistory(username: string, limit = 5): DrawEntry[] {
+  return db
+    .prepare(
+      "SELECT * FROM draw_history WHERE username = ? ORDER BY id DESC LIMIT ?"
+    )
+    .all(username, limit) as DrawEntry[];
+}
+
+export function getAllDrawHistory(limit = 100): DrawEntry[] {
+  return db
+    .prepare(
+      "SELECT * FROM draw_history ORDER BY id DESC LIMIT ?"
+    )
+    .all(limit) as DrawEntry[];
 }
 
 export default db;

@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import db from "../lib/sqlite.js";
-import type { User } from "../lib/sqlite.js";
+import type { User, DrawEntry } from "../lib/sqlite.js";
+import { getAllDrawHistory } from "../lib/sqlite.js";
 
 const router: IRouter = Router();
 
@@ -46,6 +47,11 @@ router.post("/admin/users/:username/reset", requireAdmin, (req, res) => {
     .prepare("SELECT * FROM users WHERE username = ?")
     .get(username) as User;
   res.json(updated);
+});
+
+router.get("/admin/draws", requireAdmin, (_req, res) => {
+  const history = getAllDrawHistory(200);
+  res.json(history);
 });
 
 export default router;

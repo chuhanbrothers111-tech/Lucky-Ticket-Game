@@ -35,6 +35,21 @@ export interface WatchAdResponse {
   ticket_earned: boolean;
 }
 
+export type DrawEntryResult =
+  (typeof DrawEntryResult)[keyof typeof DrawEntryResult];
+
+export const DrawEntryResult = {
+  won: "won",
+  lost: "lost",
+} as const;
+
+export interface DrawEntry {
+  id: number;
+  username: string;
+  result: DrawEntryResult;
+  created_at: string;
+}
+
 export type DrawResponseResult =
   (typeof DrawResponseResult)[keyof typeof DrawResponseResult];
 

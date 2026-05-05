@@ -104,6 +104,49 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DrawResponse"
+  /users/{username}/draws:
+    get:
+      operationId: getUserDraws
+      tags: [users]
+      summary: Get last 5 draw results for a user
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Recent draw history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DrawEntry"
+  /admin/draws:
+    get:
+      operationId: adminGetDraws
+      tags: [admin]
+      summary: Get all draw history
+      description: Returns draw history for all users. Requires x-admin-password header.
+      parameters:
+        - name: x-admin-password
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Full draw history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DrawEntry"
+        "401":
+          description: Unauthorized
   /admin/users:
     get:
       operationId: adminGetUsers
@@ -221,6 +264,23 @@ components:
       required:
         - user
         - ticket_earned
+    DrawEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        result:
+          type: string
+          enum: [won, lost]
+        created_at:
+          type: string
+      required:
+        - id
+        - username
+        - result
+        - created_at
     DrawResponse:
       type: object
       properties:

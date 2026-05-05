@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Play, Tv, Ticket, Coins, Sparkles, LogOut, Copy, Check } from "lucide-react";
-import { useGetUser, useWatchAd, useDraw } from "@workspace/api-client-react";
+import { Play, Tv, Ticket, Coins, Sparkles, LogOut, Copy, Check, History } from "lucide-react";
+import { useGetUser, useWatchAd, useDraw, useGetUserDraws } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { getGetUserQueryKey } from "@workspace/api-client-react";
+import { getGetUserQueryKey, getGetUserDrawsQueryKey } from "@workspace/api-client-react";
 import { useAdSystem } from "@/hooks/use-ad-system";
 
 interface HomeProps {
@@ -20,6 +20,10 @@ export default function Home({ username, onLogout }: HomeProps) {
 
   const { data: user, isLoading } = useGetUser(username, {
     query: { queryKey: getGetUserQueryKey(username) },
+  });
+
+  const { data: drawHistory } = useGetUserDraws(username, {
+    query: { queryKey: getGetUserDrawsQueryKey(username) },
   });
 
   const watchAdMutation = useWatchAd({
@@ -45,6 +49,7 @@ export default function Home({ username, onLogout }: HomeProps) {
       onMutate: () => setIsDrawing(true),
       onSuccess: (data) => {
         queryClient.setQueryData(getGetUserQueryKey(username), data.user);
+        queryClient.invalidateQueries({ queryKey: getGetUserDrawsQueryKey(username) });
         if (data.result === "won") {
           setMessage("You WON 🎉");
         } else if (data.result === "lost") {
@@ -286,6 +291,40 @@ export default function Home({ username, onLogout }: HomeProps) {
               )}
             </motion.button>
           </div>
+
+          {/* Draw History */}
+          {drawHistory && drawHistory.length > 0 && (
+            <div className="mt-6 border-t border-white/5 pt-5">
+              <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold mb-3 flex items-center gap-1.5">
+                <History className="w-3.5 h-3.5" /> Recent Draws
+              </p>
+              <div className="space-y-2">
+                {drawHistory.map((entry, i) => (
+                  <motion.div
+                    key={entry.id}
+                    initial={{ opacity: 0, x: -8 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: i * 0.05 }}
+                    className={`flex items-center justify-between px-4 py-2.5 rounded-xl border text-sm font-medium ${
+                      entry.result === "won"
+                        ? "bg-green-500/10 border-green-500/20 text-green-400"
+                        : "bg-white/5 border-white/5 text-white/50"
+                    }`}
+                  >
+                    <span>
+                      {entry.result === "won" ? "You WON 🎉" : "Try Again 😢"}
+                    </span>
+                    <span className="text-xs opacity-60">
+                      {new Date(entry.created_at + "Z").toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  </motion.div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Ticket Earned Flash */}
           <AnimatePresence mode="wait">

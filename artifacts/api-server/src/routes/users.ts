@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { getOrCreateUser, watchAd, draw, registerUser } from "../lib/sqlite.js";
+import { getOrCreateUser, watchAd, draw, registerUser, getDrawHistory } from "../lib/sqlite.js";
 
 const router: IRouter = Router();
 
@@ -31,6 +31,11 @@ router.post("/users/:username/watch-ad", (req, res) => {
 router.post("/users/:username/draw", (req, res) => {
   const result = draw(req.params.username);
   res.json(result);
+});
+
+router.get("/users/:username/draws", (req, res) => {
+  const history = getDrawHistory(req.params.username, 5);
+  res.json(history);
 });
 
 export default router;

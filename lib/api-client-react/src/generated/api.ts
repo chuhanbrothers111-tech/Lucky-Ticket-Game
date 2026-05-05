@@ -17,6 +17,7 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  DrawEntry,
   DrawResponse,
   HealthStatus,
   RegisterUserBody,
@@ -442,6 +443,169 @@ export const useDraw = <
 > => {
   return useMutation(getDrawMutationOptions(options));
 };
+
+/**
+ * @summary Get last 5 draw results for a user
+ */
+export const getGetUserDrawsUrl = (username: string) => {
+  return `/api/users/${username}/draws`;
+};
+
+export const getUserDraws = async (
+  username: string,
+  options?: RequestInit,
+): Promise<DrawEntry[]> => {
+  return customFetch<DrawEntry[]>(getGetUserDrawsUrl(username), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetUserDrawsQueryKey = (username: string) => {
+  return [`/api/users/${username}/draws`] as const;
+};
+
+export const getGetUserDrawsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getUserDraws>>,
+  TError = ErrorType<unknown>,
+>(
+  username: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getUserDraws>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetUserDrawsQueryKey(username);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getUserDraws>>> = ({
+    signal,
+  }) => getUserDraws(username, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!username,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getUserDraws>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetUserDrawsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getUserDraws>>
+>;
+export type GetUserDrawsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get last 5 draw results for a user
+ */
+
+export function useGetUserDraws<
+  TData = Awaited<ReturnType<typeof getUserDraws>>,
+  TError = ErrorType<unknown>,
+>(
+  username: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getUserDraws>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetUserDrawsQueryOptions(username, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Returns draw history for all users. Requires x-admin-password header.
+ * @summary Get all draw history
+ */
+export const getAdminGetDrawsUrl = () => {
+  return `/api/admin/draws`;
+};
+
+export const adminGetDraws = async (
+  options?: RequestInit,
+): Promise<DrawEntry[]> => {
+  return customFetch<DrawEntry[]>(getAdminGetDrawsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getAdminGetDrawsQueryKey = () => {
+  return [`/api/admin/draws`] as const;
+};
+
+export const getAdminGetDrawsQueryOptions = <
+  TData = Awaited<ReturnType<typeof adminGetDraws>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetDraws>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getAdminGetDrawsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof adminGetDraws>>> = ({
+    signal,
+  }) => adminGetDraws({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetDraws>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type AdminGetDrawsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof adminGetDraws>>
+>;
+export type AdminGetDrawsQueryError = ErrorType<void>;
+
+/**
+ * @summary Get all draw history
+ */
+
+export function useAdminGetDraws<
+  TData = Awaited<ReturnType<typeof adminGetDraws>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetDraws>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getAdminGetDrawsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * Returns all users. Requires x-admin-password header.

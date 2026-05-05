@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Shield, LogOut, RotateCcw, Users, Eye, EyeOff } from "lucide-react";
-import { useAdminGetUsers, useAdminResetUser } from "@workspace/api-client-react";
-import { getAdminGetUsersQueryKey } from "@workspace/api-client-react";
+import { Shield, LogOut, RotateCcw, Users, Eye, EyeOff, History, Trophy, XCircle } from "lucide-react";
+import { useAdminGetUsers, useAdminResetUser, useAdminGetDraws } from "@workspace/api-client-react";
+import { getAdminGetUsersQueryKey, getAdminGetDrawsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
 const ADMIN_SESSION_KEY = "lucky_draw_admin";
@@ -18,11 +18,21 @@ export default function AdminPage() {
 
   const queryClient = useQueryClient();
   const headers = { "x-admin-password": password };
+  const [activeTab, setActiveTab] = useState<"users" | "draws">("users");
 
   const { data: users, isLoading, error } = useAdminGetUsers({
     query: {
       queryKey: getAdminGetUsersQueryKey(),
       enabled: isLoggedIn,
+      retry: false,
+    },
+    request: { headers },
+  });
+
+  const { data: allDraws, isLoading: drawsLoading } = useAdminGetDraws({
+    query: {
+      queryKey: getAdminGetDrawsQueryKey(),
+      enabled: isLoggedIn && activeTab === "draws",
       retry: false,
     },
     request: { headers },
@@ -169,6 +179,38 @@ export default function AdminPage() {
               {isLoading ? "…" : users?.length ?? 0}
             </span>
           </span>
+          <span className="text-white/20 mx-1">·</span>
+          <History className="w-4 h-4 text-muted-foreground" />
+          <span className="text-sm text-muted-foreground">
+            Total draws:{" "}
+            <span className="text-white font-bold">
+              {drawsLoading && activeTab === "draws" ? "…" : allDraws?.length ?? "—"}
+            </span>
+          </span>
+        </div>
+
+        {/* Tab switcher */}
+        <div className="flex gap-2 mb-6">
+          <button
+            onClick={() => setActiveTab("users")}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold border transition-all ${
+              activeTab === "users"
+                ? "bg-primary/20 border-primary/40 text-primary"
+                : "bg-white/5 border-white/10 text-muted-foreground hover:text-white hover:bg-white/10"
+            }`}
+          >
+            <Users className="w-4 h-4" /> Users
+          </button>
+          <button
+            onClick={() => setActiveTab("draws")}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold border transition-all ${
+              activeTab === "draws"
+                ? "bg-primary/20 border-primary/40 text-primary"
+                : "bg-white/5 border-white/10 text-muted-foreground hover:text-white hover:bg-white/10"
+            }`}
+          >
+            <History className="w-4 h-4" /> Draw History
+          </button>
         </div>
 
         {/* Wrong password error */}
@@ -184,82 +226,149 @@ export default function AdminPage() {
           )}
         </AnimatePresence>
 
-        {/* Users table */}
-        <div className="bg-card/50 backdrop-blur-xl border border-white/10 rounded-3xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="admin-users-table">
-              <thead>
-                <tr className="border-b border-white/10 text-muted-foreground text-xs uppercase tracking-wider">
-                  <th className="text-left px-6 py-4 font-bold">Username</th>
-                  <th className="text-center px-4 py-4 font-bold">Points</th>
-                  <th className="text-center px-4 py-4 font-bold">Tickets</th>
-                  <th className="text-center px-4 py-4 font-bold">Ads Watched</th>
-                  <th className="text-center px-4 py-4 font-bold">Referral Code</th>
-                  <th className="text-center px-4 py-4 font-bold">Referred By</th>
-                  <th className="text-center px-4 py-4 font-bold">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {isLoading && (
-                  <tr>
-                    <td colSpan={7} className="text-center py-12 text-muted-foreground">
-                      Loading users…
-                    </td>
+        {/* Users tab */}
+        {activeTab === "users" && (
+          <div className="bg-card/50 backdrop-blur-xl border border-white/10 rounded-3xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm" data-testid="admin-users-table">
+                <thead>
+                  <tr className="border-b border-white/10 text-muted-foreground text-xs uppercase tracking-wider">
+                    <th className="text-left px-6 py-4 font-bold">Username</th>
+                    <th className="text-center px-4 py-4 font-bold">Points</th>
+                    <th className="text-center px-4 py-4 font-bold">Tickets</th>
+                    <th className="text-center px-4 py-4 font-bold">Ads Watched</th>
+                    <th className="text-center px-4 py-4 font-bold">Referral Code</th>
+                    <th className="text-center px-4 py-4 font-bold">Referred By</th>
+                    <th className="text-center px-4 py-4 font-bold">Actions</th>
                   </tr>
-                )}
-                {!isLoading && !isUnauthorized && users?.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="text-center py-12 text-muted-foreground">
-                      No users yet.
-                    </td>
-                  </tr>
-                )}
-                {users?.map((user, i) => (
-                  <motion.tr
-                    key={user.username}
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.04 }}
-                    className="border-b border-white/5 hover:bg-white/5 transition-colors"
-                    data-testid={`row-user-${user.username}`}
-                  >
-                    <td className="px-6 py-4">
-                      <span className="font-bold text-white">@{user.username}</span>
-                    </td>
-                    <td className="px-4 py-4 text-center">
-                      <span className="text-accent font-bold">{user.points}</span>
-                    </td>
-                    <td className="px-4 py-4 text-center">
-                      <span className="text-primary font-bold">{user.tickets}</span>
-                    </td>
-                    <td className="px-4 py-4 text-center text-white/70">{user.ads_watched}</td>
-                    <td className="px-4 py-4 text-center">
-                      <span className="font-mono text-xs tracking-widest text-accent/80">
-                        {user.referral_code}
-                      </span>
-                    </td>
-                    <td className="px-4 py-4 text-center text-white/50 text-xs">
-                      {user.referred_by ?? "—"}
-                    </td>
-                    <td className="px-4 py-4 text-center">
-                      <motion.button
-                        whileHover={{ scale: 1.05 }}
-                        whileTap={{ scale: 0.95 }}
-                        onClick={() => handleReset(user.username)}
-                        disabled={resettingUser === user.username}
-                        data-testid={`button-reset-${user.username}`}
-                        className="flex items-center gap-1.5 mx-auto px-3 py-1.5 rounded-xl bg-red-500/15 hover:bg-red-500/30 text-red-400 text-xs font-bold border border-red-500/20 transition-all disabled:opacity-50"
-                      >
-                        <RotateCcw className={`w-3 h-3 ${resettingUser === user.username ? "animate-spin" : ""}`} />
-                        Reset
-                      </motion.button>
-                    </td>
-                  </motion.tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {isLoading && (
+                    <tr>
+                      <td colSpan={7} className="text-center py-12 text-muted-foreground">
+                        Loading users…
+                      </td>
+                    </tr>
+                  )}
+                  {!isLoading && !isUnauthorized && users?.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="text-center py-12 text-muted-foreground">
+                        No users yet.
+                      </td>
+                    </tr>
+                  )}
+                  {users?.map((user, i) => (
+                    <motion.tr
+                      key={user.username}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: i * 0.04 }}
+                      className="border-b border-white/5 hover:bg-white/5 transition-colors"
+                      data-testid={`row-user-${user.username}`}
+                    >
+                      <td className="px-6 py-4">
+                        <span className="font-bold text-white">@{user.username}</span>
+                      </td>
+                      <td className="px-4 py-4 text-center">
+                        <span className="text-accent font-bold">{user.points}</span>
+                      </td>
+                      <td className="px-4 py-4 text-center">
+                        <span className="text-primary font-bold">{user.tickets}</span>
+                      </td>
+                      <td className="px-4 py-4 text-center text-white/70">{user.ads_watched}</td>
+                      <td className="px-4 py-4 text-center">
+                        <span className="font-mono text-xs tracking-widest text-accent/80">
+                          {user.referral_code}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4 text-center text-white/50 text-xs">
+                        {user.referred_by ?? "—"}
+                      </td>
+                      <td className="px-4 py-4 text-center">
+                        <motion.button
+                          whileHover={{ scale: 1.05 }}
+                          whileTap={{ scale: 0.95 }}
+                          onClick={() => handleReset(user.username)}
+                          disabled={resettingUser === user.username}
+                          data-testid={`button-reset-${user.username}`}
+                          className="flex items-center gap-1.5 mx-auto px-3 py-1.5 rounded-xl bg-red-500/15 hover:bg-red-500/30 text-red-400 text-xs font-bold border border-red-500/20 transition-all disabled:opacity-50"
+                        >
+                          <RotateCcw className={`w-3 h-3 ${resettingUser === user.username ? "animate-spin" : ""}`} />
+                          Reset
+                        </motion.button>
+                      </td>
+                    </motion.tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
+        )}
+
+        {/* Draw History tab */}
+        {activeTab === "draws" && (
+          <div className="bg-card/50 backdrop-blur-xl border border-white/10 rounded-3xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm" data-testid="admin-draws-table">
+                <thead>
+                  <tr className="border-b border-white/10 text-muted-foreground text-xs uppercase tracking-wider">
+                    <th className="text-center px-4 py-4 font-bold">#</th>
+                    <th className="text-left px-6 py-4 font-bold">Username</th>
+                    <th className="text-center px-4 py-4 font-bold">Result</th>
+                    <th className="text-center px-4 py-4 font-bold">Date &amp; Time</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {drawsLoading && (
+                    <tr>
+                      <td colSpan={4} className="text-center py-12 text-muted-foreground">
+                        Loading draw history…
+                      </td>
+                    </tr>
+                  )}
+                  {!drawsLoading && allDraws?.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="text-center py-12 text-muted-foreground">
+                        No draws yet.
+                      </td>
+                    </tr>
+                  )}
+                  {allDraws?.map((entry, i) => (
+                    <motion.tr
+                      key={entry.id}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: i * 0.02 }}
+                      className="border-b border-white/5 hover:bg-white/5 transition-colors"
+                    >
+                      <td className="px-4 py-3 text-center text-white/30 text-xs">{entry.id}</td>
+                      <td className="px-6 py-3 font-bold text-white">@{entry.username}</td>
+                      <td className="px-4 py-3 text-center">
+                        {entry.result === "won" ? (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-500/15 border border-green-500/20 text-green-400 text-xs font-bold">
+                            <Trophy className="w-3 h-3" /> Won
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-white/40 text-xs font-bold">
+                            <XCircle className="w-3 h-3" /> Lost
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-center text-white/50 text-xs">
+                        {new Date(entry.created_at + "Z").toLocaleString([], {
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </td>
+                    </motion.tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
 
         <p className="text-center text-xs text-muted-foreground mt-6">
           Admin password can be changed via the <code className="text-white/60">ADMIN_PASSWORD</code> environment variable.

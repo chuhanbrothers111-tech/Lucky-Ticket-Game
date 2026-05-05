@@ -99,6 +99,37 @@ export const DrawResponse = zod.object({
 });
 
 /**
+ * @summary Get last 5 draw results for a user
+ */
+export const GetUserDrawsParams = zod.object({
+  username: zod.coerce.string(),
+});
+
+export const GetUserDrawsResponseItem = zod.object({
+  id: zod.number(),
+  username: zod.string(),
+  result: zod.enum(["won", "lost"]),
+  created_at: zod.string(),
+});
+export const GetUserDrawsResponse = zod.array(GetUserDrawsResponseItem);
+
+/**
+ * Returns draw history for all users. Requires x-admin-password header.
+ * @summary Get all draw history
+ */
+export const AdminGetDrawsHeader = zod.object({
+  "x-admin-password": zod.string(),
+});
+
+export const AdminGetDrawsResponseItem = zod.object({
+  id: zod.number(),
+  username: zod.string(),
+  result: zod.enum(["won", "lost"]),
+  created_at: zod.string(),
+});
+export const AdminGetDrawsResponse = zod.array(AdminGetDrawsResponseItem);
+
+/**
  * Returns all users. Requires x-admin-password header.
  * @summary List all users
  */
