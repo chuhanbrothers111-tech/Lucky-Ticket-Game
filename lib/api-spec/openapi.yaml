@@ -12,6 +12,8 @@ tags:
     description: Health operations
   - name: users
     description: User operations
+  - name: admin
+    description: Admin operations
 paths:
   /healthz:
     get:
@@ -102,6 +104,57 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DrawResponse"
+  /admin/users:
+    get:
+      operationId: adminGetUsers
+      tags: [admin]
+      summary: List all users
+      description: Returns all users. Requires x-admin-password header.
+      parameters:
+        - name: x-admin-password
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of all users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+        "401":
+          description: Unauthorized
+  /admin/users/{username}/reset:
+    post:
+      operationId: adminResetUser
+      tags: [admin]
+      summary: Reset a user's stats
+      description: Resets points, tickets, and ads_watched to zero.
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: x-admin-password
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Unauthorized
+        "404":
+          description: User not found
 components:
   schemas:
     HealthStatus:

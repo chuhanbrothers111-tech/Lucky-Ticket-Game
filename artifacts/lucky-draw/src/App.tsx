@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import Login from "@/pages/login";
+import AdminPage from "@/pages/admin";
 import { useAuth } from "@/hooks/use-auth";
 
 const queryClient = new QueryClient();
@@ -17,6 +18,7 @@ function Router() {
       <Route path="/login">
         {isLoggedIn ? <Redirect to="/" /> : <Login onLogin={login} />}
       </Route>
+      <Route path="/admin" component={AdminPage} />
       <Route path="/">
         {isLoggedIn && username ? (
           <Home username={username} onLogout={logout} />

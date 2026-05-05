@@ -97,3 +97,44 @@ export const DrawResponse = zod.object({
   }),
   result: zod.enum(["won", "lost", "no_tickets"]),
 });
+
+/**
+ * Returns all users. Requires x-admin-password header.
+ * @summary List all users
+ */
+export const AdminGetUsersHeader = zod.object({
+  "x-admin-password": zod.string(),
+});
+
+export const AdminGetUsersResponseItem = zod.object({
+  id: zod.number(),
+  username: zod.string(),
+  points: zod.number(),
+  tickets: zod.number(),
+  ads_watched: zod.number(),
+  referral_code: zod.string(),
+  referred_by: zod.string().nullish(),
+});
+export const AdminGetUsersResponse = zod.array(AdminGetUsersResponseItem);
+
+/**
+ * Resets points, tickets, and ads_watched to zero.
+ * @summary Reset a user's stats
+ */
+export const AdminResetUserParams = zod.object({
+  username: zod.coerce.string(),
+});
+
+export const AdminResetUserHeader = zod.object({
+  "x-admin-password": zod.string(),
+});
+
+export const AdminResetUserResponse = zod.object({
+  id: zod.number(),
+  username: zod.string(),
+  points: zod.number(),
+  tickets: zod.number(),
+  ads_watched: zod.number(),
+  referral_code: zod.string(),
+  referred_by: zod.string().nullish(),
+});

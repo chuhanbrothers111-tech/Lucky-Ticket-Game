@@ -442,3 +442,162 @@ export const useDraw = <
 > => {
   return useMutation(getDrawMutationOptions(options));
 };
+
+/**
+ * Returns all users. Requires x-admin-password header.
+ * @summary List all users
+ */
+export const getAdminGetUsersUrl = () => {
+  return `/api/admin/users`;
+};
+
+export const adminGetUsers = async (options?: RequestInit): Promise<User[]> => {
+  return customFetch<User[]>(getAdminGetUsersUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getAdminGetUsersQueryKey = () => {
+  return [`/api/admin/users`] as const;
+};
+
+export const getAdminGetUsersQueryOptions = <
+  TData = Awaited<ReturnType<typeof adminGetUsers>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetUsers>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getAdminGetUsersQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof adminGetUsers>>> = ({
+    signal,
+  }) => adminGetUsers({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetUsers>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type AdminGetUsersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof adminGetUsers>>
+>;
+export type AdminGetUsersQueryError = ErrorType<void>;
+
+/**
+ * @summary List all users
+ */
+
+export function useAdminGetUsers<
+  TData = Awaited<ReturnType<typeof adminGetUsers>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetUsers>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getAdminGetUsersQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Resets points, tickets, and ads_watched to zero.
+ * @summary Reset a user's stats
+ */
+export const getAdminResetUserUrl = (username: string) => {
+  return `/api/admin/users/${username}/reset`;
+};
+
+export const adminResetUser = async (
+  username: string,
+  options?: RequestInit,
+): Promise<User> => {
+  return customFetch<User>(getAdminResetUserUrl(username), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getAdminResetUserMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminResetUser>>,
+    TError,
+    { username: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminResetUser>>,
+  TError,
+  { username: string },
+  TContext
+> => {
+  const mutationKey = ["adminResetUser"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminResetUser>>,
+    { username: string }
+  > = (props) => {
+    const { username } = props ?? {};
+
+    return adminResetUser(username, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminResetUserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminResetUser>>
+>;
+
+export type AdminResetUserMutationError = ErrorType<void>;
+
+/**
+ * @summary Reset a user's stats
+ */
+export const useAdminResetUser = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminResetUser>>,
+    TError,
+    { username: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminResetUser>>,
+  TError,
+  { username: string },
+  TContext
+> => {
+  return useMutation(getAdminResetUserMutationOptions(options));
+};

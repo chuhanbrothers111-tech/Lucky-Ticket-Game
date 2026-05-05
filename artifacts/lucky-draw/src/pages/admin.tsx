@@ -1,0 +1,270 @@
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Shield, LogOut, RotateCcw, Users, Eye, EyeOff } from "lucide-react";
+import { useAdminGetUsers, useAdminResetUser } from "@workspace/api-client-react";
+import { getAdminGetUsersQueryKey } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+
+const ADMIN_SESSION_KEY = "lucky_draw_admin";
+
+export default function AdminPage() {
+  const stored = sessionStorage.getItem(ADMIN_SESSION_KEY);
+  const [password, setPassword] = useState(stored ?? "");
+  const [isLoggedIn, setIsLoggedIn] = useState(!!stored);
+  const [inputPassword, setInputPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [loginError, setLoginError] = useState("");
+  const [resettingUser, setResettingUser] = useState<string | null>(null);
+
+  const queryClient = useQueryClient();
+  const headers = { "x-admin-password": password };
+
+  const { data: users, isLoading, error } = useAdminGetUsers({
+    query: {
+      queryKey: getAdminGetUsersQueryKey(),
+      enabled: isLoggedIn,
+      retry: false,
+    },
+    request: { headers },
+  });
+
+  const resetMutation = useAdminResetUser({
+    request: headers,
+    mutation: {
+      onSuccess: (updatedUser) => {
+        queryClient.setQueryData(
+          getAdminGetUsersQueryKey(),
+          (old: typeof users) =>
+            old?.map((u) => (u.username === updatedUser.username ? updatedUser : u))
+        );
+        setResettingUser(null);
+      },
+      onError: () => setResettingUser(null),
+    },
+  });
+
+  function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    if (!inputPassword.trim()) {
+      setLoginError("Please enter the admin password.");
+      return;
+    }
+    setPassword(inputPassword.trim());
+    sessionStorage.setItem(ADMIN_SESSION_KEY, inputPassword.trim());
+    setIsLoggedIn(true);
+    setLoginError("");
+  }
+
+  function handleLogout() {
+    sessionStorage.removeItem(ADMIN_SESSION_KEY);
+    setIsLoggedIn(false);
+    setPassword("");
+    setInputPassword("");
+    queryClient.removeQueries({ queryKey: getAdminGetUsersQueryKey() });
+  }
+
+  function handleReset(username: string) {
+    setResettingUser(username);
+    resetMutation.mutate({ username });
+  }
+
+  // Show 401 as wrong password
+  const isUnauthorized = error && (error as { status?: number }).status === 401;
+
+  if (!isLoggedIn) {
+    return (
+      <div className="min-h-[100dvh] w-full flex items-center justify-center bg-[#09090b] text-foreground p-4">
+        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/10 rounded-full blur-[120px] -z-10 pointer-events-none" />
+
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="w-full max-w-sm"
+        >
+          <div className="bg-card/50 backdrop-blur-xl border border-white/10 p-8 rounded-3xl shadow-2xl">
+            <div className="text-center mb-8">
+              <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white/10 border border-white/10 mb-4">
+                <Shield className="w-7 h-7 text-primary" />
+              </div>
+              <h1 className="text-2xl font-black text-white">Admin Panel</h1>
+              <p className="text-muted-foreground text-sm mt-1">Enter your admin password</p>
+            </div>
+
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={inputPassword}
+                  onChange={(e) => {
+                    setInputPassword(e.target.value);
+                    setLoginError("");
+                  }}
+                  placeholder="Admin password"
+                  autoFocus
+                  data-testid="input-admin-password"
+                  className="w-full pl-4 pr-12 py-4 rounded-2xl bg-black/40 border border-white/10 text-white placeholder:text-muted-foreground font-medium text-lg focus:outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/30 transition-all"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white transition-colors"
+                >
+                  {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                </button>
+              </div>
+
+              {loginError && (
+                <p className="text-sm text-red-400 px-1" data-testid="text-admin-login-error">
+                  {loginError}
+                </p>
+              )}
+
+              <motion.button
+                type="submit"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                data-testid="button-admin-login"
+                className="w-full py-4 rounded-2xl bg-primary text-primary-foreground font-black text-lg transition-all shadow-[0_0_15px_rgba(255,105,180,0.3)]"
+              >
+                Enter Admin Panel
+              </motion.button>
+            </form>
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-[100dvh] bg-[#09090b] text-foreground p-6">
+      {/* Header */}
+      <div className="max-w-5xl mx-auto">
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center gap-3">
+            <div className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/10 border border-white/10">
+              <Shield className="w-5 h-5 text-primary" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-black text-white">Admin Panel</h1>
+              <p className="text-xs text-muted-foreground">Lucky Draw Management</p>
+            </div>
+          </div>
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={handleLogout}
+            data-testid="button-admin-logout"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-bold border border-white/10 transition-all"
+          >
+            <LogOut className="w-4 h-4" /> Log Out
+          </motion.button>
+        </div>
+
+        {/* Stats bar */}
+        <div className="flex items-center gap-3 mb-6 bg-white/5 border border-white/10 rounded-2xl px-5 py-3">
+          <Users className="w-4 h-4 text-muted-foreground" />
+          <span className="text-sm text-muted-foreground">
+            Total users:{" "}
+            <span className="text-white font-bold">
+              {isLoading ? "…" : users?.length ?? 0}
+            </span>
+          </span>
+        </div>
+
+        {/* Wrong password error */}
+        <AnimatePresence>
+          {isUnauthorized && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mb-6 bg-red-500/10 border border-red-500/30 text-red-400 rounded-2xl px-5 py-3 text-sm font-medium"
+            >
+              Wrong admin password. Please log out and try again.
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Users table */}
+        <div className="bg-card/50 backdrop-blur-xl border border-white/10 rounded-3xl overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm" data-testid="admin-users-table">
+              <thead>
+                <tr className="border-b border-white/10 text-muted-foreground text-xs uppercase tracking-wider">
+                  <th className="text-left px-6 py-4 font-bold">Username</th>
+                  <th className="text-center px-4 py-4 font-bold">Points</th>
+                  <th className="text-center px-4 py-4 font-bold">Tickets</th>
+                  <th className="text-center px-4 py-4 font-bold">Ads Watched</th>
+                  <th className="text-center px-4 py-4 font-bold">Referral Code</th>
+                  <th className="text-center px-4 py-4 font-bold">Referred By</th>
+                  <th className="text-center px-4 py-4 font-bold">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {isLoading && (
+                  <tr>
+                    <td colSpan={7} className="text-center py-12 text-muted-foreground">
+                      Loading users…
+                    </td>
+                  </tr>
+                )}
+                {!isLoading && !isUnauthorized && users?.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="text-center py-12 text-muted-foreground">
+                      No users yet.
+                    </td>
+                  </tr>
+                )}
+                {users?.map((user, i) => (
+                  <motion.tr
+                    key={user.username}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.04 }}
+                    className="border-b border-white/5 hover:bg-white/5 transition-colors"
+                    data-testid={`row-user-${user.username}`}
+                  >
+                    <td className="px-6 py-4">
+                      <span className="font-bold text-white">@{user.username}</span>
+                    </td>
+                    <td className="px-4 py-4 text-center">
+                      <span className="text-accent font-bold">{user.points}</span>
+                    </td>
+                    <td className="px-4 py-4 text-center">
+                      <span className="text-primary font-bold">{user.tickets}</span>
+                    </td>
+                    <td className="px-4 py-4 text-center text-white/70">{user.ads_watched}</td>
+                    <td className="px-4 py-4 text-center">
+                      <span className="font-mono text-xs tracking-widest text-accent/80">
+                        {user.referral_code}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4 text-center text-white/50 text-xs">
+                      {user.referred_by ?? "—"}
+                    </td>
+                    <td className="px-4 py-4 text-center">
+                      <motion.button
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={() => handleReset(user.username)}
+                        disabled={resettingUser === user.username}
+                        data-testid={`button-reset-${user.username}`}
+                        className="flex items-center gap-1.5 mx-auto px-3 py-1.5 rounded-xl bg-red-500/15 hover:bg-red-500/30 text-red-400 text-xs font-bold border border-red-500/20 transition-all disabled:opacity-50"
+                      >
+                        <RotateCcw className={`w-3 h-3 ${resettingUser === user.username ? "animate-spin" : ""}`} />
+                        Reset
+                      </motion.button>
+                    </td>
+                  </motion.tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <p className="text-center text-xs text-muted-foreground mt-6">
+          Admin password can be changed via the <code className="text-white/60">ADMIN_PASSWORD</code> environment variable.
+        </p>
+      </div>
+    </div>
+  );
+}
