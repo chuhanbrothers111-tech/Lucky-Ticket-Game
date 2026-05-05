@@ -1,28 +1,31 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Play, Tv, Ticket, Coins, Sparkles } from "lucide-react";
+import { Play, Tv, Ticket, Coins, Sparkles, LogOut } from "lucide-react";
 import { useGetUser, useWatchAd, useDraw } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { getGetUserQueryKey } from "@workspace/api-client-react";
 
-const USERNAME = "player1";
+interface HomeProps {
+  username: string;
+  onLogout: () => void;
+}
 
-export default function Home() {
+export default function Home({ username, onLogout }: HomeProps) {
   const queryClient = useQueryClient();
   const [message, setMessage] = useState("");
   const [ticketEarned, setTicketEarned] = useState(false);
   const [isWatching, setIsWatching] = useState(false);
   const [isDrawing, setIsDrawing] = useState(false);
 
-  const { data: user, isLoading } = useGetUser(USERNAME, {
-    query: { queryKey: getGetUserQueryKey(USERNAME) },
+  const { data: user, isLoading } = useGetUser(username, {
+    query: { queryKey: getGetUserQueryKey(username) },
   });
 
   const watchAdMutation = useWatchAd({
     mutation: {
       onMutate: () => setIsWatching(true),
       onSuccess: (data) => {
-        queryClient.setQueryData(getGetUserQueryKey(USERNAME), data.user);
+        queryClient.setQueryData(getGetUserQueryKey(username), data.user);
         if (data.ticket_earned) {
           setTicketEarned(true);
           setTimeout(() => setTicketEarned(false), 2500);
@@ -38,7 +41,7 @@ export default function Home() {
     mutation: {
       onMutate: () => setIsDrawing(true),
       onSuccess: (data) => {
-        queryClient.setQueryData(getGetUserQueryKey(USERNAME), data.user);
+        queryClient.setQueryData(getGetUserQueryKey(username), data.user);
         if (data.result === "won") {
           setMessage("You WON 🎉");
         } else if (data.result === "lost") {
@@ -58,7 +61,6 @@ export default function Home() {
 
   return (
     <div className="min-h-[100dvh] w-full flex items-center justify-center bg-[#09090b] text-foreground p-4 relative overflow-hidden">
-      {/* Background glow effects */}
       <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/20 rounded-full blur-[120px] -z-10 pointer-events-none" />
       <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-accent/20 rounded-full blur-[120px] -z-10 pointer-events-none" />
 
@@ -74,7 +76,26 @@ export default function Home() {
               <Sparkles className="w-8 h-8 text-accent" />
               Lucky Draw
             </h1>
-            <p className="text-muted-foreground font-medium flex items-center justify-center gap-2">
+
+            {/* Username + logout row */}
+            <div className="flex items-center justify-center gap-2 mt-1">
+              <span
+                data-testid="text-username"
+                className="text-sm font-bold text-white/80 bg-white/10 px-3 py-1 rounded-full border border-white/10"
+              >
+                @{username}
+              </span>
+              <button
+                onClick={onLogout}
+                data-testid="button-logout"
+                title="Log out"
+                className="text-muted-foreground hover:text-white transition-colors p-1 rounded-full hover:bg-white/10"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-muted-foreground font-medium flex items-center justify-center gap-2 mt-2">
               <Tv className="w-4 h-4" />
               Watched:{" "}
               <span data-testid="text-ads-watched" className="text-white font-bold">
@@ -128,7 +149,7 @@ export default function Home() {
             <motion.button
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              onClick={() => watchAdMutation.mutate({ username: USERNAME })}
+              onClick={() => watchAdMutation.mutate({ username })}
               disabled={isWatching || isLoading}
               className="w-full py-4 px-6 rounded-2xl bg-secondary hover:bg-secondary/80 border border-white/10 text-white font-bold text-lg flex items-center justify-center gap-2 transition-colors relative overflow-hidden disabled:opacity-60"
               data-testid="button-watch-ad"
@@ -142,8 +163,7 @@ export default function Home() {
                 </motion.div>
               ) : (
                 <>
-                  <Tv className="w-5 h-5 text-muted-foreground" /> Watch Ad for
-                  Points
+                  <Tv className="w-5 h-5 text-muted-foreground" /> Watch Ad for Points
                 </>
               )}
             </motion.button>
@@ -151,7 +171,7 @@ export default function Home() {
             <motion.button
               whileHover={tickets > 0 ? { scale: 1.02, boxShadow: "0 0 25px rgba(255,105,180,0.6)" } : {}}
               whileTap={tickets > 0 ? { scale: 0.98 } : {}}
-              onClick={() => drawMutation.mutate({ username: USERNAME })}
+              onClick={() => drawMutation.mutate({ username })}
               disabled={isDrawing || isLoading}
               animate={
                 tickets > 0
@@ -183,7 +203,7 @@ export default function Home() {
             </motion.button>
           </div>
 
-          {/* Flash Messages */}
+          {/* Ticket Earned Flash */}
           <AnimatePresence mode="wait">
             {ticketEarned && (
               <motion.div
