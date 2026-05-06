@@ -27,11 +27,25 @@ db.exec(`
   )
 `);
 
+// withdrawal_requests table
+db.exec(`
+  CREATE TABLE IF NOT EXISTS withdrawal_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL,
+    method TEXT NOT NULL CHECK(method IN ('jazzcash','easypaisa')),
+    account_number TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )
+`);
+
 // Migrations — safe to run on existing databases
 try { db.exec(`ALTER TABLE users ADD COLUMN referral_code TEXT`); } catch {}
 try { db.exec(`ALTER TABLE users ADD COLUMN referred_by TEXT`); } catch {}
 try { db.exec(`ALTER TABLE users ADD COLUMN ads_watched_today INTEGER NOT NULL DEFAULT 0`); } catch {}
 try { db.exec(`ALTER TABLE users ADD COLUMN last_ad_reset_date TEXT NOT NULL DEFAULT ''`); } catch {}
+try { db.exec(`ALTER TABLE users ADD COLUMN wallet_balance INTEGER NOT NULL DEFAULT 0`); } catch {}
 
 // Generate codes for any existing users who don't have one yet
 const usersWithoutCode = db
@@ -55,6 +69,16 @@ export interface DrawEntry {
   created_at: string;
 }
 
+export interface WithdrawalRequest {
+  id: number;
+  username: string;
+  method: "jazzcash" | "easypaisa";
+  account_number: string;
+  amount: number;
+  status: "pending" | "approved" | "rejected";
+  created_at: string;
+}
+
 export interface User {
   id: number;
   username: string;
@@ -63,6 +87,7 @@ export interface User {
   ads_watched: number;
   ads_watched_today: number;
   last_ad_reset_date: string;
+  wallet_balance: number;
   referral_code: string;
   referred_by: string | null;
 }
@@ -176,6 +201,11 @@ export function draw(username: string): { user: User; result: "won" | "lost" | "
   db.prepare("UPDATE users SET tickets = tickets - 1 WHERE username = ?").run(username);
   const result: "won" | "lost" = Math.random() < 1 / 3 ? "won" : "lost";
 
+  // Award 10 coins to wallet on win
+  if (result === "won") {
+    db.prepare("UPDATE users SET wallet_balance = wallet_balance + 10 WHERE username = ?").run(username);
+  }
+
   // Save to history
   db.prepare(
     "INSERT INTO draw_history (username, result) VALUES (?, ?)"
@@ -202,3 +232,70 @@ export function getAllDrawHistory(limit = 100): DrawEntry[] {
 }
 
 export default db;
+
+export const MIN_WITHDRAWAL = 10; // minimum coins to withdraw
+
+export function createWithdrawalRequest(
+  username: string,
+  method: "jazzcash" | "easypaisa",
+  accountNumber: string,
+  amount: number
+): { success: true; request: WithdrawalRequest } | { success: false; error: string } {
+  const user = getOrCreateUser(username);
+
+  if (amount < MIN_WITHDRAWAL) {
+    return { success: false, error: `Minimum withdrawal is ${MIN_WITHDRAWAL} coins.` };
+  }
+  if (amount > user.wallet_balance) {
+    return { success: false, error: "Insufficient wallet balance." };
+  }
+
+  // Deduct coins immediately; refunded if rejected
+  db.prepare("UPDATE users SET wallet_balance = wallet_balance - ? WHERE username = ?").run(amount, username);
+
+  db.prepare(
+    "INSERT INTO withdrawal_requests (username, method, account_number, amount) VALUES (?, ?, ?, ?)"
+  ).run(username, method, accountNumber, amount);
+
+  const request = db.prepare(
+    "SELECT * FROM withdrawal_requests WHERE id = last_insert_rowid()"
+  ).get() as WithdrawalRequest;
+
+  return { success: true, request };
+}
+
+export function getUserWithdrawals(username: string): WithdrawalRequest[] {
+  return db
+    .prepare("SELECT * FROM withdrawal_requests WHERE username = ? ORDER BY id DESC LIMIT 20")
+    .all(username) as WithdrawalRequest[];
+}
+
+export function getAllWithdrawals(): WithdrawalRequest[] {
+  return db
+    .prepare("SELECT * FROM withdrawal_requests ORDER BY id DESC LIMIT 200")
+    .all() as WithdrawalRequest[];
+}
+
+export function updateWithdrawalStatus(
+  id: number,
+  status: "approved" | "rejected"
+): { success: boolean; error?: string } {
+  const req = db
+    .prepare("SELECT * FROM withdrawal_requests WHERE id = ?")
+    .get(id) as WithdrawalRequest | undefined;
+
+  if (!req) return { success: false, error: "Request not found." };
+  if (req.status !== "pending") return { success: false, error: "Request already processed." };
+
+  db.prepare("UPDATE withdrawal_requests SET status = ? WHERE id = ?").run(status, id);
+
+  // Refund wallet balance if rejected
+  if (status === "rejected") {
+    db.prepare("UPDATE users SET wallet_balance = wallet_balance + ? WHERE username = ?").run(
+      req.amount,
+      req.username
+    );
+  }
+
+  return { success: true };
+}

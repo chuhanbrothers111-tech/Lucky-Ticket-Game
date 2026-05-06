@@ -147,6 +147,119 @@ paths:
                   $ref: "#/components/schemas/DrawEntry"
         "401":
           description: Unauthorized
+  /users/{username}/withdrawals:
+    post:
+      operationId: createWithdrawal
+      tags: [users]
+      summary: Submit a withdrawal request
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWithdrawalBody"
+      responses:
+        "200":
+          description: Request created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateWithdrawalResponse"
+        "400":
+          description: Validation error
+    get:
+      operationId: getUserWithdrawals
+      tags: [users]
+      summary: Get withdrawal history for a user
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of withdrawal requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WithdrawalRequest"
+  /admin/withdrawals:
+    get:
+      operationId: adminGetWithdrawals
+      tags: [admin]
+      summary: Get all withdrawal requests
+      parameters:
+        - name: x-admin-password
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: All withdrawal requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WithdrawalRequest"
+        "401":
+          description: Unauthorized
+  /admin/withdrawals/{id}/approve:
+    post:
+      operationId: adminApproveWithdrawal
+      tags: [admin]
+      summary: Approve a withdrawal request
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: x-admin-password
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Approved
+        "400":
+          description: Already processed or not found
+        "401":
+          description: Unauthorized
+  /admin/withdrawals/{id}/reject:
+    post:
+      operationId: adminRejectWithdrawal
+      tags: [admin]
+      summary: Reject a withdrawal request
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: x-admin-password
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Rejected and refunded
+        "400":
+          description: Already processed or not found
+        "401":
+          description: Unauthorized
   /admin/users:
     get:
       operationId: adminGetUsers
@@ -224,6 +337,8 @@ components:
           type: integer
         last_ad_reset_date:
           type: string
+        wallet_balance:
+          type: integer
         referral_code:
           type: string
         referred_by:
@@ -237,6 +352,7 @@ components:
         - ads_watched
         - ads_watched_today
         - last_ad_reset_date
+        - wallet_balance
         - referral_code
     RegisterUserBody:
       type: object
@@ -273,6 +389,58 @@ components:
         - user
         - ticket_earned
         - limit_reached
+    WithdrawalRequest:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        method:
+          type: string
+          enum: [jazzcash, easypaisa]
+        account_number:
+          type: string
+        amount:
+          type: integer
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        created_at:
+          type: string
+      required:
+        - id
+        - username
+        - method
+        - account_number
+        - amount
+        - status
+        - created_at
+    CreateWithdrawalBody:
+      type: object
+      properties:
+        method:
+          type: string
+          enum: [jazzcash, easypaisa]
+        account_number:
+          type: string
+        amount:
+          type: integer
+      required:
+        - method
+        - account_number
+        - amount
+    CreateWithdrawalResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        request:
+          $ref: "#/components/schemas/WithdrawalRequest"
+        error:
+          type: string
+      required:
+        - success
     DrawEntry:
       type: object
       properties:

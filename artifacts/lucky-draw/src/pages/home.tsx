@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Play, Tv, Ticket, Coins, Sparkles, LogOut, Copy, Check, History } from "lucide-react";
-import { useGetUser, useWatchAd, useDraw, useGetUserDraws } from "@workspace/api-client-react";
+import { Play, Tv, Ticket, Coins, Sparkles, LogOut, Copy, Check, History, Wallet, ArrowDownToLine, ChevronDown, ChevronUp } from "lucide-react";
+import { useGetUser, useWatchAd, useDraw, useGetUserDraws, useCreateWithdrawal, useGetUserWithdrawals } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { getGetUserQueryKey, getGetUserDrawsQueryKey } from "@workspace/api-client-react";
+import { getGetUserQueryKey, getGetUserDrawsQueryKey, getGetUserWithdrawalsQueryKey } from "@workspace/api-client-react";
 import { useAdSystem } from "@/hooks/use-ad-system";
 
 interface HomeProps {
@@ -17,6 +17,11 @@ export default function Home({ username, onLogout }: HomeProps) {
   const [ticketEarned, setTicketEarned] = useState(false);
   const [isDrawing, setIsDrawing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showWithdrawForm, setShowWithdrawForm] = useState(false);
+  const [withdrawMethod, setWithdrawMethod] = useState<"jazzcash" | "easypaisa">("jazzcash");
+  const [withdrawAccount, setWithdrawAccount] = useState("");
+  const [withdrawAmount, setWithdrawAmount] = useState("");
+  const [withdrawError, setWithdrawError] = useState("");
 
   const { data: user, isLoading } = useGetUser(username, {
     query: { queryKey: getGetUserQueryKey(username) },
@@ -24,6 +29,28 @@ export default function Home({ username, onLogout }: HomeProps) {
 
   const { data: drawHistory } = useGetUserDraws(username, {
     query: { queryKey: getGetUserDrawsQueryKey(username) },
+  });
+
+  const { data: withdrawals } = useGetUserWithdrawals(username, {
+    query: { queryKey: getGetUserWithdrawalsQueryKey(username) },
+  });
+
+  const withdrawMutation = useCreateWithdrawal({
+    mutation: {
+      onSuccess: (data) => {
+        if (data.success) {
+          queryClient.invalidateQueries({ queryKey: getGetUserWithdrawalsQueryKey(username) });
+          queryClient.invalidateQueries({ queryKey: getGetUserQueryKey(username) });
+          setWithdrawAmount("");
+          setWithdrawAccount("");
+          setWithdrawError("");
+          setShowWithdrawForm(false);
+        } else {
+          setWithdrawError(data.error ?? "Failed to submit.");
+        }
+      },
+      onError: () => setWithdrawError("Request failed. Please try again."),
+    },
   });
 
   const watchAdMutation = useWatchAd({
@@ -68,6 +95,7 @@ export default function Home({ username, onLogout }: HomeProps) {
   const adsWatched = user?.ads_watched ?? 0;
   const adsWatchedToday = user?.ads_watched_today ?? 0;
   const dailyLimitReached = adsWatchedToday >= 20;
+  const walletBalance = user?.wallet_balance ?? 0;
   const referralCode = user?.referral_code ?? "…";
 
   function copyReferralCode() {
@@ -338,6 +366,141 @@ export default function Home({ username, onLogout }: HomeProps) {
               </div>
             </div>
           )}
+
+          {/* Wallet & Withdrawal */}
+          <div className="mt-6 border-t border-white/5 pt-5">
+            <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center gap-2">
+                <Wallet className="w-4 h-4 text-accent" />
+                <span className="text-xs text-muted-foreground uppercase tracking-wider font-bold">Wallet</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-accent font-black text-lg">{walletBalance}</span>
+                <span className="text-xs text-muted-foreground">coins</span>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground/50 mb-3">Win draws to earn coins · 100 pts = 10 coins</p>
+
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={() => { setShowWithdrawForm((v) => !v); setWithdrawError(""); }}
+              className="w-full py-2.5 px-4 rounded-xl bg-accent/10 border border-accent/20 text-accent font-bold text-sm flex items-center justify-center gap-2 hover:bg-accent/20 transition-all"
+            >
+              <ArrowDownToLine className="w-4 h-4" />
+              Withdraw Coins
+              {showWithdrawForm ? <ChevronUp className="w-3.5 h-3.5 ml-auto" /> : <ChevronDown className="w-3.5 h-3.5 ml-auto" />}
+            </motion.button>
+
+            <AnimatePresence>
+              {showWithdrawForm && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="overflow-hidden"
+                >
+                  <div className="mt-3 space-y-3 p-4 bg-white/5 rounded-2xl border border-white/10">
+                    <div>
+                      <p className="text-xs text-muted-foreground font-bold mb-2 uppercase tracking-wider">Method</p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {(["jazzcash", "easypaisa"] as const).map((m) => (
+                          <button
+                            key={m}
+                            onClick={() => setWithdrawMethod(m)}
+                            className={`py-2 px-3 rounded-xl text-sm font-bold border transition-all ${
+                              withdrawMethod === m
+                                ? "bg-primary/20 border-primary/40 text-primary"
+                                : "bg-white/5 border-white/10 text-muted-foreground hover:text-white"
+                            }`}
+                          >
+                            {m === "jazzcash" ? "JazzCash" : "EasyPaisa"}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-muted-foreground font-bold mb-2 uppercase tracking-wider">Account Number</p>
+                      <input
+                        type="text"
+                        value={withdrawAccount}
+                        onChange={(e) => setWithdrawAccount(e.target.value)}
+                        placeholder="03XXXXXXXXX"
+                        className="w-full bg-white/10 border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm placeholder:text-muted-foreground focus:outline-none focus:border-primary/50 focus:bg-white/15 transition-all"
+                      />
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-muted-foreground font-bold mb-2 uppercase tracking-wider">
+                        Amount (coins) · min 10 · max {walletBalance}
+                      </p>
+                      <input
+                        type="number"
+                        value={withdrawAmount}
+                        onChange={(e) => setWithdrawAmount(e.target.value)}
+                        placeholder="e.g. 10"
+                        min={10}
+                        max={walletBalance}
+                        className="w-full bg-white/10 border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm placeholder:text-muted-foreground focus:outline-none focus:border-primary/50 focus:bg-white/15 transition-all"
+                      />
+                    </div>
+
+                    {withdrawError && (
+                      <p className="text-xs text-red-400 font-medium">{withdrawError}</p>
+                    )}
+
+                    <motion.button
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                      disabled={withdrawMutation.isPending || walletBalance < 10}
+                      onClick={() => {
+                        setWithdrawError("");
+                        const amt = parseInt(withdrawAmount, 10);
+                        if (isNaN(amt) || amt < 10) { setWithdrawError("Minimum withdrawal is 10 coins."); return; }
+                        if (amt > walletBalance) { setWithdrawError("Insufficient wallet balance."); return; }
+                        if (withdrawAccount.trim().length < 5) { setWithdrawError("Enter a valid account number."); return; }
+                        withdrawMutation.mutate({
+                          username,
+                          createWithdrawalBody: {
+                            method: withdrawMethod,
+                            account_number: withdrawAccount.trim(),
+                            amount: amt,
+                          },
+                        });
+                      }}
+                      className="w-full py-3 rounded-xl bg-accent text-black font-black text-sm flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(255,215,0,0.2)] transition-all disabled:opacity-50"
+                    >
+                      {withdrawMutation.isPending ? "Submitting…" : "Submit Request"}
+                    </motion.button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {withdrawals && withdrawals.length > 0 && (
+              <div className="mt-4 space-y-2">
+                <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold mb-2">Recent Withdrawals</p>
+                {withdrawals.map((w) => (
+                  <div
+                    key={w.id}
+                    className={`flex items-center justify-between px-4 py-2.5 rounded-xl border text-sm ${
+                      w.status === "approved"
+                        ? "bg-green-500/10 border-green-500/20 text-green-400"
+                        : w.status === "rejected"
+                        ? "bg-red-500/10 border-red-500/20 text-red-400"
+                        : "bg-white/5 border-white/10 text-white/70"
+                    }`}
+                  >
+                    <span className="font-bold">
+                      {w.amount} coins · {w.method === "jazzcash" ? "JazzCash" : "EasyPaisa"}
+                    </span>
+                    <span className="text-xs font-bold capitalize">{w.status}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
           {/* Ticket Earned Flash */}
           <AnimatePresence mode="wait">

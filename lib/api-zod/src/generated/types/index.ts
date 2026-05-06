@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./createWithdrawalBody";
+export * from "./createWithdrawalBodyMethod";
+export * from "./createWithdrawalResponse";
 export * from "./drawEntry";
 export * from "./drawEntryResult";
 export * from "./drawResponse";
@@ -15,3 +18,6 @@ export * from "./registerUserBody";
 export * from "./registerUserResponse";
 export * from "./user";
 export * from "./watchAdResponse";
+export * from "./withdrawalRequest";
+export * from "./withdrawalRequestMethod";
+export * from "./withdrawalRequestStatus";

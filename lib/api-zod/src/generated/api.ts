@@ -33,6 +33,7 @@ export const RegisterUserResponse = zod.object({
     ads_watched: zod.number(),
     ads_watched_today: zod.number(),
     last_ad_reset_date: zod.string(),
+    wallet_balance: zod.number(),
     referral_code: zod.string(),
     referred_by: zod.string().nullish(),
   }),
@@ -56,6 +57,7 @@ export const GetUserResponse = zod.object({
   ads_watched: zod.number(),
   ads_watched_today: zod.number(),
   last_ad_reset_date: zod.string(),
+  wallet_balance: zod.number(),
   referral_code: zod.string(),
   referred_by: zod.string().nullish(),
 });
@@ -77,6 +79,7 @@ export const WatchAdResponse = zod.object({
     ads_watched: zod.number(),
     ads_watched_today: zod.number(),
     last_ad_reset_date: zod.string(),
+    wallet_balance: zod.number(),
     referral_code: zod.string(),
     referred_by: zod.string().nullish(),
   }),
@@ -101,6 +104,7 @@ export const DrawResponse = zod.object({
     ads_watched: zod.number(),
     ads_watched_today: zod.number(),
     last_ad_reset_date: zod.string(),
+    wallet_balance: zod.number(),
     referral_code: zod.string(),
     referred_by: zod.string().nullish(),
   }),
@@ -139,6 +143,97 @@ export const AdminGetDrawsResponseItem = zod.object({
 export const AdminGetDrawsResponse = zod.array(AdminGetDrawsResponseItem);
 
 /**
+ * @summary Submit a withdrawal request
+ */
+export const CreateWithdrawalParams = zod.object({
+  username: zod.coerce.string(),
+});
+
+export const CreateWithdrawalBody = zod.object({
+  method: zod.enum(["jazzcash", "easypaisa"]),
+  account_number: zod.string(),
+  amount: zod.number(),
+});
+
+export const CreateWithdrawalResponse = zod.object({
+  success: zod.boolean(),
+  request: zod
+    .object({
+      id: zod.number(),
+      username: zod.string(),
+      method: zod.enum(["jazzcash", "easypaisa"]),
+      account_number: zod.string(),
+      amount: zod.number(),
+      status: zod.enum(["pending", "approved", "rejected"]),
+      created_at: zod.string(),
+    })
+    .optional(),
+  error: zod.string().optional(),
+});
+
+/**
+ * @summary Get withdrawal history for a user
+ */
+export const GetUserWithdrawalsParams = zod.object({
+  username: zod.coerce.string(),
+});
+
+export const GetUserWithdrawalsResponseItem = zod.object({
+  id: zod.number(),
+  username: zod.string(),
+  method: zod.enum(["jazzcash", "easypaisa"]),
+  account_number: zod.string(),
+  amount: zod.number(),
+  status: zod.enum(["pending", "approved", "rejected"]),
+  created_at: zod.string(),
+});
+export const GetUserWithdrawalsResponse = zod.array(
+  GetUserWithdrawalsResponseItem,
+);
+
+/**
+ * @summary Get all withdrawal requests
+ */
+export const AdminGetWithdrawalsHeader = zod.object({
+  "x-admin-password": zod.string(),
+});
+
+export const AdminGetWithdrawalsResponseItem = zod.object({
+  id: zod.number(),
+  username: zod.string(),
+  method: zod.enum(["jazzcash", "easypaisa"]),
+  account_number: zod.string(),
+  amount: zod.number(),
+  status: zod.enum(["pending", "approved", "rejected"]),
+  created_at: zod.string(),
+});
+export const AdminGetWithdrawalsResponse = zod.array(
+  AdminGetWithdrawalsResponseItem,
+);
+
+/**
+ * @summary Approve a withdrawal request
+ */
+export const AdminApproveWithdrawalParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AdminApproveWithdrawalHeader = zod.object({
+  "x-admin-password": zod.string(),
+});
+
+/**
+ * @summary Reject a withdrawal request
+ */
+export const AdminRejectWithdrawalParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AdminRejectWithdrawalHeader = zod.object({
+  "x-admin-password": zod.string(),
+});
+
+/**
  * Returns all users. Requires x-admin-password header.
  * @summary List all users
  */
@@ -154,6 +249,7 @@ export const AdminGetUsersResponseItem = zod.object({
   ads_watched: zod.number(),
   ads_watched_today: zod.number(),
   last_ad_reset_date: zod.string(),
+  wallet_balance: zod.number(),
   referral_code: zod.string(),
   referred_by: zod.string().nullish(),
 });
@@ -179,6 +275,7 @@ export const AdminResetUserResponse = zod.object({
   ads_watched: zod.number(),
   ads_watched_today: zod.number(),
   last_ad_reset_date: zod.string(),
+  wallet_balance: zod.number(),
   referral_code: zod.string(),
   referred_by: zod.string().nullish(),
 });

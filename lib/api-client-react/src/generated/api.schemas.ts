@@ -17,6 +17,7 @@ export interface User {
   ads_watched: number;
   ads_watched_today: number;
   last_ad_reset_date: string;
+  wallet_balance: number;
   referral_code: string;
   referred_by?: string | null;
 }
@@ -36,6 +37,53 @@ export interface WatchAdResponse {
   user: User;
   ticket_earned: boolean;
   limit_reached: boolean;
+}
+
+export type WithdrawalRequestMethod =
+  (typeof WithdrawalRequestMethod)[keyof typeof WithdrawalRequestMethod];
+
+export const WithdrawalRequestMethod = {
+  jazzcash: "jazzcash",
+  easypaisa: "easypaisa",
+} as const;
+
+export type WithdrawalRequestStatus =
+  (typeof WithdrawalRequestStatus)[keyof typeof WithdrawalRequestStatus];
+
+export const WithdrawalRequestStatus = {
+  pending: "pending",
+  approved: "approved",
+  rejected: "rejected",
+} as const;
+
+export interface WithdrawalRequest {
+  id: number;
+  username: string;
+  method: WithdrawalRequestMethod;
+  account_number: string;
+  amount: number;
+  status: WithdrawalRequestStatus;
+  created_at: string;
+}
+
+export type CreateWithdrawalBodyMethod =
+  (typeof CreateWithdrawalBodyMethod)[keyof typeof CreateWithdrawalBodyMethod];
+
+export const CreateWithdrawalBodyMethod = {
+  jazzcash: "jazzcash",
+  easypaisa: "easypaisa",
+} as const;
+
+export interface CreateWithdrawalBody {
+  method: CreateWithdrawalBodyMethod;
+  account_number: string;
+  amount: number;
+}
+
+export interface CreateWithdrawalResponse {
+  success: boolean;
+  request?: WithdrawalRequest;
+  error?: string;
 }
 
 export type DrawEntryResult =

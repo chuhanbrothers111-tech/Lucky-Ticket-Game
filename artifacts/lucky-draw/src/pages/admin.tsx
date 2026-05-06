@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Shield, LogOut, RotateCcw, Users, Eye, EyeOff, History, Trophy, XCircle } from "lucide-react";
-import { useAdminGetUsers, useAdminResetUser, useAdminGetDraws } from "@workspace/api-client-react";
-import { getAdminGetUsersQueryKey, getAdminGetDrawsQueryKey } from "@workspace/api-client-react";
+import { Shield, LogOut, RotateCcw, Users, Eye, EyeOff, History, Trophy, XCircle, Wallet, CheckCircle } from "lucide-react";
+import { useAdminGetUsers, useAdminResetUser, useAdminGetDraws, useAdminGetWithdrawals, useAdminApproveWithdrawal, useAdminRejectWithdrawal } from "@workspace/api-client-react";
+import { getAdminGetUsersQueryKey, getAdminGetDrawsQueryKey, getAdminGetWithdrawalsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
 const ADMIN_SESSION_KEY = "lucky_draw_admin";
@@ -18,7 +18,7 @@ export default function AdminPage() {
 
   const queryClient = useQueryClient();
   const headers = { "x-admin-password": password };
-  const [activeTab, setActiveTab] = useState<"users" | "draws">("users");
+  const [activeTab, setActiveTab] = useState<"users" | "draws" | "withdrawals">("users");
 
   const { data: users, isLoading, error } = useAdminGetUsers({
     query: {
@@ -36,6 +36,33 @@ export default function AdminPage() {
       retry: false,
     },
     request: { headers },
+  });
+
+  const { data: allWithdrawals, isLoading: withdrawalsLoading } = useAdminGetWithdrawals({
+    query: {
+      queryKey: getAdminGetWithdrawalsQueryKey(),
+      enabled: isLoggedIn && activeTab === "withdrawals",
+      retry: false,
+    },
+    request: { headers },
+  });
+
+  const approveMutation = useAdminApproveWithdrawal({
+    request: headers,
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getAdminGetWithdrawalsQueryKey() });
+      },
+    },
+  });
+
+  const rejectMutation = useAdminRejectWithdrawal({
+    request: headers,
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getAdminGetWithdrawalsQueryKey() });
+      },
+    },
   });
 
   const resetMutation = useAdminResetUser({
@@ -211,6 +238,16 @@ export default function AdminPage() {
           >
             <History className="w-4 h-4" /> Draw History
           </button>
+          <button
+            onClick={() => setActiveTab("withdrawals")}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold border transition-all ${
+              activeTab === "withdrawals"
+                ? "bg-accent/20 border-accent/40 text-accent"
+                : "bg-white/5 border-white/10 text-muted-foreground hover:text-white hover:bg-white/10"
+            }`}
+          >
+            <Wallet className="w-4 h-4" /> Withdrawals
+          </button>
         </div>
 
         {/* Wrong password error */}
@@ -361,6 +398,116 @@ export default function AdminPage() {
                           hour: "2-digit",
                           minute: "2-digit",
                         })}
+                      </td>
+                    </motion.tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* Withdrawals tab */}
+        {activeTab === "withdrawals" && (
+          <div className="bg-card/50 backdrop-blur-xl border border-white/10 rounded-3xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-white/10 text-muted-foreground text-xs uppercase tracking-wider">
+                    <th className="text-center px-4 py-4 font-bold">#</th>
+                    <th className="text-left px-6 py-4 font-bold">Username</th>
+                    <th className="text-center px-4 py-4 font-bold">Method</th>
+                    <th className="text-left px-4 py-4 font-bold">Account</th>
+                    <th className="text-center px-4 py-4 font-bold">Amount</th>
+                    <th className="text-center px-4 py-4 font-bold">Status</th>
+                    <th className="text-center px-4 py-4 font-bold">Date</th>
+                    <th className="text-center px-4 py-4 font-bold">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {withdrawalsLoading && (
+                    <tr>
+                      <td colSpan={8} className="text-center py-12 text-muted-foreground">
+                        Loading withdrawals…
+                      </td>
+                    </tr>
+                  )}
+                  {!withdrawalsLoading && allWithdrawals?.length === 0 && (
+                    <tr>
+                      <td colSpan={8} className="text-center py-12 text-muted-foreground">
+                        No withdrawal requests yet.
+                      </td>
+                    </tr>
+                  )}
+                  {allWithdrawals?.map((w, i) => (
+                    <motion.tr
+                      key={w.id}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: i * 0.02 }}
+                      className="border-b border-white/5 hover:bg-white/5 transition-colors"
+                    >
+                      <td className="px-4 py-3 text-center text-white/30 text-xs">{w.id}</td>
+                      <td className="px-6 py-3 font-bold text-white">@{w.username}</td>
+                      <td className="px-4 py-3 text-center">
+                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${
+                          w.method === "jazzcash"
+                            ? "bg-red-500/10 border-red-500/20 text-red-400"
+                            : "bg-green-500/10 border-green-500/20 text-green-400"
+                        }`}>
+                          {w.method === "jazzcash" ? "JazzCash" : "EasyPaisa"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-white/70 text-xs font-mono">{w.account_number}</td>
+                      <td className="px-4 py-3 text-center font-bold text-accent">{w.amount} coins</td>
+                      <td className="px-4 py-3 text-center">
+                        {w.status === "approved" ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-green-500/15 border border-green-500/20 text-green-400 text-xs font-bold">
+                            <CheckCircle className="w-3 h-3" /> Approved
+                          </span>
+                        ) : w.status === "rejected" ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold">
+                            <XCircle className="w-3 h-3" /> Rejected
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-yellow-500/10 border border-yellow-500/20 text-yellow-400 text-xs font-bold">
+                            ⏳ Pending
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-center text-white/50 text-xs">
+                        {new Date(w.created_at + "Z").toLocaleString([], {
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        {w.status === "pending" ? (
+                          <div className="flex items-center justify-center gap-2">
+                            <motion.button
+                              whileHover={{ scale: 1.05 }}
+                              whileTap={{ scale: 0.95 }}
+                              disabled={approveMutation.isPending || rejectMutation.isPending}
+                              onClick={() => approveMutation.mutate({ id: w.id })}
+                              className="px-3 py-1.5 rounded-lg bg-green-500/15 border border-green-500/20 text-green-400 text-xs font-bold hover:bg-green-500/25 transition-all disabled:opacity-50 flex items-center gap-1"
+                            >
+                              <CheckCircle className="w-3 h-3" /> Approve
+                            </motion.button>
+                            <motion.button
+                              whileHover={{ scale: 1.05 }}
+                              whileTap={{ scale: 0.95 }}
+                              disabled={approveMutation.isPending || rejectMutation.isPending}
+                              onClick={() => rejectMutation.mutate({ id: w.id })}
+                              className="px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold hover:bg-red-500/20 transition-all disabled:opacity-50 flex items-center gap-1"
+                            >
+                              <XCircle className="w-3 h-3" /> Reject
+                            </motion.button>
+                          </div>
+                        ) : (
+                          <span className="text-white/20 text-xs">—</span>
+                        )}
                       </td>
                     </motion.tr>
                   ))}
