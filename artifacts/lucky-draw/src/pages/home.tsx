@@ -1,10 +1,19 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Play, Tv, Ticket, Coins, Sparkles, LogOut, Copy, Check, History, Wallet, ArrowDownToLine, ChevronDown, ChevronUp } from "lucide-react";
-import { useGetUser, useWatchAd, useDraw, useGetUserDraws, useCreateWithdrawal, useGetUserWithdrawals } from "@workspace/api-client-react";
+import { Play, Tv, Ticket, Coins, Sparkles, LogOut, Copy, Check, History, Wallet, ArrowDownToLine, ChevronDown, ChevronUp, Gift, Flame, Clock } from "lucide-react";
+import { useGetUser, useWatchAd, useDraw, useGetUserDraws, useCreateWithdrawal, useGetUserWithdrawals, useClaimDaily } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetUserQueryKey, getGetUserDrawsQueryKey, getGetUserWithdrawalsQueryKey } from "@workspace/api-client-react";
 import { useAdSystem } from "@/hooks/use-ad-system";
+
+const DAILY_REWARDS = [10, 20, 30, 40, 50, 60, 100];
+
+function formatCountdown(ms: number): string {
+  const h = Math.floor(ms / 3_600_000);
+  const m = Math.floor((ms % 3_600_000) / 60_000);
+  const s = Math.floor((ms % 60_000) / 1_000);
+  return `${h}h ${m.toString().padStart(2, "0")}m ${s.toString().padStart(2, "0")}s`;
+}
 
 interface HomeProps {
   username: string;
@@ -18,6 +27,13 @@ export default function Home({ username, onLogout }: HomeProps) {
   const [isDrawing, setIsDrawing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showWithdrawForm, setShowWithdrawForm] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  const [dailyClaimFlash, setDailyClaimFlash] = useState<number | null>(null);
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
   const [withdrawMethod, setWithdrawMethod] = useState<"jazzcash" | "easypaisa">("jazzcash");
   const [withdrawAccount, setWithdrawAccount] = useState("");
   const [withdrawAmount, setWithdrawAmount] = useState("");
@@ -71,6 +87,18 @@ export default function Home({ username, onLogout }: HomeProps) {
     onAdComplete: () => watchAdMutation.mutate({ username }),
   });
 
+  const claimDailyMutation = useClaimDaily({
+    mutation: {
+      onSuccess: (data) => {
+        if (data.success && data.user) {
+          queryClient.setQueryData(getGetUserQueryKey(username), data.user);
+          setDailyClaimFlash(data.points_earned ?? null);
+          setTimeout(() => setDailyClaimFlash(null), 2500);
+        }
+      },
+    },
+  });
+
   const drawMutation = useDraw({
     mutation: {
       onMutate: () => setIsDrawing(true),
@@ -96,6 +124,14 @@ export default function Home({ username, onLogout }: HomeProps) {
   const adsWatchedToday = user?.ads_watched_today ?? 0;
   const dailyLimitReached = adsWatchedToday >= 20;
   const walletBalance = user?.wallet_balance ?? 0;
+  const currentStreak = user?.daily_streak ?? 0;
+  const lastClaimedAt = user?.last_claimed_at ?? null;
+  const nextClaimAt = lastClaimedAt ? new Date(lastClaimedAt + "Z").getTime() + 24 * 60 * 60 * 1000 : null;
+  const canClaim = !nextClaimAt || now >= nextClaimAt;
+  const nextClaimDay = (currentStreak % 7) + 1;
+  const msUntilClaim = nextClaimAt ? Math.max(0, nextClaimAt - now) : 0;
+  const countdown = formatCountdown(msUntilClaim);
+  const nextReward = DAILY_REWARDS[nextClaimDay - 1];
   const referralCode = user?.referral_code ?? "…";
 
   function copyReferralCode() {
@@ -208,6 +244,107 @@ export default function Home({ username, onLogout }: HomeProps) {
             <p className="text-xs text-muted-foreground mt-2">
               Share this code — you both get <span className="text-accent font-bold">+50 points</span> when someone joins!
             </p>
+          </div>
+
+          {/* Daily Reward */}
+          <div className="bg-black/40 rounded-2xl px-5 py-4 mb-6 border border-primary/20 relative overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-accent/5 pointer-events-none" />
+            <div className="relative z-10">
+              {/* Header */}
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <Gift className="w-4 h-4 text-primary" />
+                  <span className="text-xs text-muted-foreground uppercase tracking-wider font-bold">Daily Reward</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Flame className="w-4 h-4 text-orange-400" />
+                  <span className="text-sm font-black text-white">{currentStreak}</span>
+                  <span className="text-xs text-muted-foreground">day streak</span>
+                </div>
+              </div>
+
+              {/* 7-day badges */}
+              <div className="grid grid-cols-7 gap-1 mb-3">
+                {DAILY_REWARDS.map((reward, i) => {
+                  const day = i + 1;
+                  const isDone = day < nextClaimDay && currentStreak > 0;
+                  const isCurrent = day === nextClaimDay;
+                  return (
+                    <motion.div
+                      key={day}
+                      animate={isCurrent && canClaim ? { boxShadow: ["0 0 0px rgba(255,105,180,0)", "0 0 8px rgba(255,105,180,0.5)", "0 0 0px rgba(255,105,180,0)"] } : {}}
+                      transition={{ repeat: Infinity, duration: 2 }}
+                      className={`flex flex-col items-center gap-0.5 rounded-xl py-2 border transition-all ${
+                        isDone
+                          ? "bg-green-500/10 border-green-500/20"
+                          : isCurrent && canClaim
+                          ? "bg-primary/20 border-primary/40"
+                          : isCurrent
+                          ? "bg-accent/10 border-accent/20"
+                          : "bg-white/5 border-white/10"
+                      }`}
+                    >
+                      <span className="text-white/60 font-bold" style={{ fontSize: "0.6rem" }}>D{day}</span>
+                      {isDone ? (
+                        <Check className="w-3 h-3 text-green-400" />
+                      ) : (
+                        <span className={`font-black tabular-nums ${isCurrent ? "text-primary" : "text-white/30"}`} style={{ fontSize: "0.55rem" }}>
+                          {reward}
+                        </span>
+                      )}
+                    </motion.div>
+                  );
+                })}
+              </div>
+
+              {/* Claim button or countdown */}
+              <AnimatePresence mode="wait">
+                {canClaim ? (
+                  <motion.button
+                    key="claim-btn"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    disabled={claimDailyMutation.isPending || isLoading}
+                    onClick={() => claimDailyMutation.mutate({ username })}
+                    className="w-full py-3 rounded-xl bg-gradient-to-r from-primary to-accent text-black font-black text-sm flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(255,105,180,0.3)] transition-all disabled:opacity-50"
+                  >
+                    <Gift className="w-4 h-4" />
+                    {claimDailyMutation.isPending ? "Claiming…" : `Claim Day ${nextClaimDay} — ${nextReward} Points!`}
+                  </motion.button>
+                ) : (
+                  <motion.div
+                    key="countdown"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    className="flex items-center justify-between px-4 py-3 rounded-xl bg-white/5 border border-white/10"
+                  >
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Clock className="w-3.5 h-3.5" />
+                      Next reward (Day {nextClaimDay} · {nextReward} pts)
+                    </div>
+                    <span className="text-sm font-black text-primary tabular-nums">{countdown}</span>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Claim flash animation */}
+            <AnimatePresence>
+              {dailyClaimFlash !== null && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10, scale: 0.8 }}
+                  animate={{ opacity: 1, y: -8, scale: 1 }}
+                  exit={{ opacity: 0, y: -30 }}
+                  className="absolute top-3 right-4 bg-primary text-black font-black text-sm px-3 py-1.5 rounded-full shadow-[0_0_15px_rgba(255,105,180,0.5)] z-20"
+                >
+                  +{dailyClaimFlash} pts 🎁
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
           {/* Tickets Display */}

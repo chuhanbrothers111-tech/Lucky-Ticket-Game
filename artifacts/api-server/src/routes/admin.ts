@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import db from "../lib/sqlite.js";
 import type { User, DrawEntry, WithdrawalRequest } from "../lib/sqlite.js";
-import { getAllDrawHistory, getAllWithdrawals, updateWithdrawalStatus } from "../lib/sqlite.js";
+import { getAllDrawHistory, getAllWithdrawals, updateWithdrawalStatus, getDailyStats } from "../lib/sqlite.js";
 
 const router: IRouter = Router();
 
@@ -73,6 +73,10 @@ router.post("/admin/withdrawals/:id/reject", requireAdmin, (req, res) => {
   const result = updateWithdrawalStatus(id, "rejected");
   if (!result.success) { res.status(400).json(result); return; }
   res.json({ success: true });
+});
+
+router.get("/admin/daily-stats", requireAdmin, (_req, res) => {
+  res.json(getDailyStats());
 });
 
 export default router;

@@ -17,8 +17,10 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  ClaimDailyResponse,
   CreateWithdrawalBody,
   CreateWithdrawalResponse,
+  DailyStats,
   DrawEntry,
   DrawResponse,
   HealthStatus,
@@ -611,6 +613,90 @@ export function useAdminGetDraws<
 }
 
 /**
+ * @summary Claim daily reward
+ */
+export const getClaimDailyUrl = (username: string) => {
+  return `/api/users/${username}/claim-daily`;
+};
+
+export const claimDaily = async (
+  username: string,
+  options?: RequestInit,
+): Promise<ClaimDailyResponse> => {
+  return customFetch<ClaimDailyResponse>(getClaimDailyUrl(username), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getClaimDailyMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof claimDaily>>,
+    TError,
+    { username: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof claimDaily>>,
+  TError,
+  { username: string },
+  TContext
+> => {
+  const mutationKey = ["claimDaily"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof claimDaily>>,
+    { username: string }
+  > = (props) => {
+    const { username } = props ?? {};
+
+    return claimDaily(username, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ClaimDailyMutationResult = NonNullable<
+  Awaited<ReturnType<typeof claimDaily>>
+>;
+
+export type ClaimDailyMutationError = ErrorType<void>;
+
+/**
+ * @summary Claim daily reward
+ */
+export const useClaimDaily = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof claimDaily>>,
+    TError,
+    { username: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof claimDaily>>,
+  TError,
+  { username: string },
+  TContext
+> => {
+  return useMutation(getClaimDailyMutationOptions(options));
+};
+
+/**
  * @summary Submit a withdrawal request
  */
 export const getCreateWithdrawalUrl = (username: string) => {
@@ -781,6 +867,81 @@ export function useGetUserWithdrawals<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetUserWithdrawalsQueryOptions(username, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get daily reward statistics
+ */
+export const getAdminGetDailyStatsUrl = () => {
+  return `/api/admin/daily-stats`;
+};
+
+export const adminGetDailyStats = async (
+  options?: RequestInit,
+): Promise<DailyStats> => {
+  return customFetch<DailyStats>(getAdminGetDailyStatsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getAdminGetDailyStatsQueryKey = () => {
+  return [`/api/admin/daily-stats`] as const;
+};
+
+export const getAdminGetDailyStatsQueryOptions = <
+  TData = Awaited<ReturnType<typeof adminGetDailyStats>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetDailyStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getAdminGetDailyStatsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof adminGetDailyStats>>
+  > = ({ signal }) => adminGetDailyStats({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetDailyStats>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type AdminGetDailyStatsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof adminGetDailyStats>>
+>;
+export type AdminGetDailyStatsQueryError = ErrorType<void>;
+
+/**
+ * @summary Get daily reward statistics
+ */
+
+export function useAdminGetDailyStats<
+  TData = Awaited<ReturnType<typeof adminGetDailyStats>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetDailyStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getAdminGetDailyStatsQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

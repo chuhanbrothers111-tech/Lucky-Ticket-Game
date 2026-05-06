@@ -6,9 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./claimDailyResponse";
 export * from "./createWithdrawalBody";
 export * from "./createWithdrawalBodyMethod";
 export * from "./createWithdrawalResponse";
+export * from "./dailyStats";
+export * from "./dailyStatsTopStreaksItem";
 export * from "./drawEntry";
 export * from "./drawEntryResult";
 export * from "./drawResponse";

@@ -147,6 +147,26 @@ paths:
                   $ref: "#/components/schemas/DrawEntry"
         "401":
           description: Unauthorized
+  /users/{username}/claim-daily:
+    post:
+      operationId: claimDaily
+      tags: [users]
+      summary: Claim daily reward
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Reward claimed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimDailyResponse"
+        "400":
+          description: Already claimed or not eligible
   /users/{username}/withdrawals:
     post:
       operationId: createWithdrawal
@@ -192,6 +212,26 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/WithdrawalRequest"
+  /admin/daily-stats:
+    get:
+      operationId: adminGetDailyStats
+      tags: [admin]
+      summary: Get daily reward statistics
+      parameters:
+        - name: x-admin-password
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Daily stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyStats"
+        "401":
+          description: Unauthorized
   /admin/withdrawals:
     get:
       operationId: adminGetWithdrawals
@@ -339,6 +379,13 @@ components:
           type: string
         wallet_balance:
           type: integer
+        daily_streak:
+          type: integer
+        last_claimed_at:
+          type: string
+          nullable: true
+        total_daily_claims:
+          type: integer
         referral_code:
           type: string
         referred_by:
@@ -353,6 +400,9 @@ components:
         - ads_watched_today
         - last_ad_reset_date
         - wallet_balance
+        - daily_streak
+        - last_claimed_at
+        - total_daily_claims
         - referral_code
     RegisterUserBody:
       type: object
@@ -389,6 +439,43 @@ components:
         - user
         - ticket_earned
         - limit_reached
+    ClaimDailyResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        points_earned:
+          type: integer
+        new_streak:
+          type: integer
+        user:
+          $ref: "#/components/schemas/User"
+        error:
+          type: string
+        next_claim_at:
+          type: string
+      required:
+        - success
+    DailyStats:
+      type: object
+      properties:
+        total_claims:
+          type: integer
+        top_streaks:
+          type: array
+          items:
+            type: object
+            properties:
+              username:
+                type: string
+              daily_streak:
+                type: integer
+            required:
+              - username
+              - daily_streak
+      required:
+        - total_claims
+        - top_streaks
     WithdrawalRequest:
       type: object
       properties:

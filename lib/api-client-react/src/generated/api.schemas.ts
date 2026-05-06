@@ -18,6 +18,9 @@ export interface User {
   ads_watched_today: number;
   last_ad_reset_date: string;
   wallet_balance: number;
+  daily_streak: number;
+  last_claimed_at: string | null;
+  total_daily_claims: number;
   referral_code: string;
   referred_by?: string | null;
 }
@@ -37,6 +40,25 @@ export interface WatchAdResponse {
   user: User;
   ticket_earned: boolean;
   limit_reached: boolean;
+}
+
+export interface ClaimDailyResponse {
+  success: boolean;
+  points_earned?: number;
+  new_streak?: number;
+  user?: User;
+  error?: string;
+  next_claim_at?: string;
+}
+
+export type DailyStatsTopStreaksItem = {
+  username: string;
+  daily_streak: number;
+};
+
+export interface DailyStats {
+  total_claims: number;
+  top_streaks: DailyStatsTopStreaksItem[];
 }
 
 export type WithdrawalRequestMethod =

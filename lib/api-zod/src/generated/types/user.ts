@@ -15,6 +15,9 @@ export interface User {
   ads_watched_today: number;
   last_ad_reset_date: string;
   wallet_balance: number;
+  daily_streak: number;
+  last_claimed_at: string | null;
+  total_daily_claims: number;
   referral_code: string;
   referred_by?: string | null;
 }

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Shield, LogOut, RotateCcw, Users, Eye, EyeOff, History, Trophy, XCircle, Wallet, CheckCircle } from "lucide-react";
-import { useAdminGetUsers, useAdminResetUser, useAdminGetDraws, useAdminGetWithdrawals, useAdminApproveWithdrawal, useAdminRejectWithdrawal } from "@workspace/api-client-react";
-import { getAdminGetUsersQueryKey, getAdminGetDrawsQueryKey, getAdminGetWithdrawalsQueryKey } from "@workspace/api-client-react";
+import { Shield, LogOut, RotateCcw, Users, Eye, EyeOff, History, Trophy, XCircle, Wallet, CheckCircle, Gift, Flame } from "lucide-react";
+import { useAdminGetUsers, useAdminResetUser, useAdminGetDraws, useAdminGetWithdrawals, useAdminApproveWithdrawal, useAdminRejectWithdrawal, useAdminGetDailyStats } from "@workspace/api-client-react";
+import { getAdminGetUsersQueryKey, getAdminGetDrawsQueryKey, getAdminGetWithdrawalsQueryKey, getAdminGetDailyStatsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
 const ADMIN_SESSION_KEY = "lucky_draw_admin";
@@ -33,6 +33,15 @@ export default function AdminPage() {
     query: {
       queryKey: getAdminGetDrawsQueryKey(),
       enabled: isLoggedIn && activeTab === "draws",
+      retry: false,
+    },
+    request: { headers },
+  });
+
+  const { data: dailyStats } = useAdminGetDailyStats({
+    query: {
+      queryKey: getAdminGetDailyStatsQueryKey(),
+      enabled: isLoggedIn,
       retry: false,
     },
     request: { headers },
@@ -214,6 +223,24 @@ export default function AdminPage() {
               {drawsLoading && activeTab === "draws" ? "…" : allDraws?.length ?? "—"}
             </span>
           </span>
+          <span className="text-white/20 mx-1">·</span>
+          <Gift className="w-4 h-4 text-muted-foreground" />
+          <span className="text-sm text-muted-foreground">
+            Daily claims:{" "}
+            <span className="text-white font-bold">{dailyStats?.total_claims ?? "—"}</span>
+          </span>
+          {dailyStats?.top_streaks[0] && (
+            <>
+              <span className="text-white/20 mx-1">·</span>
+              <Flame className="w-4 h-4 text-orange-400" />
+              <span className="text-sm text-muted-foreground">
+                Top streak:{" "}
+                <span className="text-orange-400 font-bold">
+                  @{dailyStats.top_streaks[0].username} ({dailyStats.top_streaks[0].daily_streak}d)
+                </span>
+              </span>
+            </>
+          )}
         </div>
 
         {/* Tab switcher */}
@@ -276,20 +303,21 @@ export default function AdminPage() {
                     <th className="text-center px-4 py-4 font-bold">Ads Watched</th>
                     <th className="text-center px-4 py-4 font-bold">Referral Code</th>
                     <th className="text-center px-4 py-4 font-bold">Referred By</th>
+                    <th className="text-center px-4 py-4 font-bold">Streak</th>
                     <th className="text-center px-4 py-4 font-bold">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {isLoading && (
                     <tr>
-                      <td colSpan={7} className="text-center py-12 text-muted-foreground">
+                      <td colSpan={8} className="text-center py-12 text-muted-foreground">
                         Loading users…
                       </td>
                     </tr>
                   )}
                   {!isLoading && !isUnauthorized && users?.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="text-center py-12 text-muted-foreground">
+                      <td colSpan={8} className="text-center py-12 text-muted-foreground">
                         No users yet.
                       </td>
                     </tr>
@@ -320,6 +348,15 @@ export default function AdminPage() {
                       </td>
                       <td className="px-4 py-4 text-center text-white/50 text-xs">
                         {user.referred_by ?? "—"}
+                      </td>
+                      <td className="px-4 py-4 text-center">
+                        {user.daily_streak > 0 ? (
+                          <span className="inline-flex items-center gap-1 text-orange-400 font-bold text-xs">
+                            <Flame className="w-3 h-3" />{user.daily_streak}d
+                          </span>
+                        ) : (
+                          <span className="text-white/20 text-xs">—</span>
+                        )}
                       </td>
                       <td className="px-4 py-4 text-center">
                         <motion.button

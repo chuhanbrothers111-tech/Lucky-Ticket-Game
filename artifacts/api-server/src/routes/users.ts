@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { getOrCreateUser, watchAd, draw, registerUser, getDrawHistory, createWithdrawalRequest, getUserWithdrawals } from "../lib/sqlite.js";
+import { getOrCreateUser, watchAd, draw, registerUser, getDrawHistory, createWithdrawalRequest, getUserWithdrawals, claimDailyReward } from "../lib/sqlite.js";
 
 const router: IRouter = Router();
 
@@ -75,6 +75,15 @@ router.post("/users/:username/withdrawals", (req, res) => {
 router.get("/users/:username/withdrawals", (req, res) => {
   const list = getUserWithdrawals(req.params.username);
   res.json(list);
+});
+
+router.post("/users/:username/claim-daily", (req, res) => {
+  const result = claimDailyReward(req.params.username);
+  if (!result.success) {
+    res.status(400).json(result);
+    return;
+  }
+  res.json(result);
 });
 
 export default router;

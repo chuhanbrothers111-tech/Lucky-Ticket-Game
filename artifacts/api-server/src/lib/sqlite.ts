@@ -46,6 +46,9 @@ try { db.exec(`ALTER TABLE users ADD COLUMN referred_by TEXT`); } catch {}
 try { db.exec(`ALTER TABLE users ADD COLUMN ads_watched_today INTEGER NOT NULL DEFAULT 0`); } catch {}
 try { db.exec(`ALTER TABLE users ADD COLUMN last_ad_reset_date TEXT NOT NULL DEFAULT ''`); } catch {}
 try { db.exec(`ALTER TABLE users ADD COLUMN wallet_balance INTEGER NOT NULL DEFAULT 0`); } catch {}
+try { db.exec(`ALTER TABLE users ADD COLUMN daily_streak INTEGER NOT NULL DEFAULT 0`); } catch {}
+try { db.exec(`ALTER TABLE users ADD COLUMN last_claimed_at TEXT`); } catch {}
+try { db.exec(`ALTER TABLE users ADD COLUMN total_daily_claims INTEGER NOT NULL DEFAULT 0`); } catch {}
 
 // Generate codes for any existing users who don't have one yet
 const usersWithoutCode = db
@@ -88,6 +91,9 @@ export interface User {
   ads_watched_today: number;
   last_ad_reset_date: string;
   wallet_balance: number;
+  daily_streak: number;
+  last_claimed_at: string | null;
+  total_daily_claims: number;
   referral_code: string;
   referred_by: string | null;
 }
@@ -298,4 +304,57 @@ export function updateWithdrawalStatus(
   }
 
   return { success: true };
+}
+
+export const DAILY_REWARDS = [10, 20, 30, 40, 50, 60, 100]; // Day 1–7
+
+export function claimDailyReward(
+  username: string
+): { success: true; points_earned: number; new_streak: number; user: User } | { success: false; error: string; next_claim_at: string } {
+  const user = getOrCreateUser(username);
+  const now = Date.now();
+  const MS_24H = 24 * 60 * 60 * 1000;
+  const MS_48H = 48 * 60 * 60 * 1000;
+
+  if (user.last_claimed_at) {
+    const lastMs = new Date(user.last_claimed_at + "Z").getTime();
+    const elapsed = now - lastMs;
+    if (elapsed < MS_24H) {
+      const next_claim_at = new Date(lastMs + MS_24H).toISOString();
+      return { success: false, error: "Already claimed today.", next_claim_at };
+    }
+    // If more than 48h → streak resets; otherwise continues
+    const old_streak = elapsed >= MS_48H ? 0 : user.daily_streak;
+    const new_streak = (old_streak % 7) + 1;
+    const points_earned = DAILY_REWARDS[new_streak - 1];
+    const claimed_at = new Date(now).toISOString().replace("T", " ").slice(0, 19);
+
+    db.prepare(
+      `UPDATE users SET points = points + ?, daily_streak = ?, last_claimed_at = ?, total_daily_claims = total_daily_claims + 1 WHERE username = ?`
+    ).run(points_earned, new_streak, claimed_at, username);
+
+    const updated = db.prepare("SELECT * FROM users WHERE username = ?").get(username) as User;
+    return { success: true, points_earned, new_streak, user: updated };
+  } else {
+    // First ever claim
+    const new_streak = 1;
+    const points_earned = DAILY_REWARDS[0];
+    const claimed_at = new Date(now).toISOString().replace("T", " ").slice(0, 19);
+
+    db.prepare(
+      `UPDATE users SET points = points + ?, daily_streak = ?, last_claimed_at = ?, total_daily_claims = total_daily_claims + 1 WHERE username = ?`
+    ).run(points_earned, new_streak, claimed_at, username);
+
+    const updated = db.prepare("SELECT * FROM users WHERE username = ?").get(username) as User;
+    return { success: true, points_earned, new_streak, user: updated };
+  }
+}
+
+export function getDailyStats(): { total_claims: number; top_streaks: { username: string; daily_streak: number }[] } {
+  const row = db.prepare("SELECT SUM(total_daily_claims) as total FROM users").get() as { total: number | null };
+  const total_claims = row.total ?? 0;
+  const top_streaks = db
+    .prepare("SELECT username, daily_streak FROM users WHERE daily_streak > 0 ORDER BY daily_streak DESC LIMIT 5")
+    .all() as { username: string; daily_streak: number }[];
+  return { total_claims, top_streaks };
 }

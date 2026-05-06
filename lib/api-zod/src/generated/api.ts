@@ -34,6 +34,9 @@ export const RegisterUserResponse = zod.object({
     ads_watched_today: zod.number(),
     last_ad_reset_date: zod.string(),
     wallet_balance: zod.number(),
+    daily_streak: zod.number(),
+    last_claimed_at: zod.string().nullable(),
+    total_daily_claims: zod.number(),
     referral_code: zod.string(),
     referred_by: zod.string().nullish(),
   }),
@@ -58,6 +61,9 @@ export const GetUserResponse = zod.object({
   ads_watched_today: zod.number(),
   last_ad_reset_date: zod.string(),
   wallet_balance: zod.number(),
+  daily_streak: zod.number(),
+  last_claimed_at: zod.string().nullable(),
+  total_daily_claims: zod.number(),
   referral_code: zod.string(),
   referred_by: zod.string().nullish(),
 });
@@ -80,6 +86,9 @@ export const WatchAdResponse = zod.object({
     ads_watched_today: zod.number(),
     last_ad_reset_date: zod.string(),
     wallet_balance: zod.number(),
+    daily_streak: zod.number(),
+    last_claimed_at: zod.string().nullable(),
+    total_daily_claims: zod.number(),
     referral_code: zod.string(),
     referred_by: zod.string().nullish(),
   }),
@@ -105,6 +114,9 @@ export const DrawResponse = zod.object({
     ads_watched_today: zod.number(),
     last_ad_reset_date: zod.string(),
     wallet_balance: zod.number(),
+    daily_streak: zod.number(),
+    last_claimed_at: zod.string().nullable(),
+    total_daily_claims: zod.number(),
     referral_code: zod.string(),
     referred_by: zod.string().nullish(),
   }),
@@ -141,6 +153,38 @@ export const AdminGetDrawsResponseItem = zod.object({
   created_at: zod.string(),
 });
 export const AdminGetDrawsResponse = zod.array(AdminGetDrawsResponseItem);
+
+/**
+ * @summary Claim daily reward
+ */
+export const ClaimDailyParams = zod.object({
+  username: zod.coerce.string(),
+});
+
+export const ClaimDailyResponse = zod.object({
+  success: zod.boolean(),
+  points_earned: zod.number().optional(),
+  new_streak: zod.number().optional(),
+  user: zod
+    .object({
+      id: zod.number(),
+      username: zod.string(),
+      points: zod.number(),
+      tickets: zod.number(),
+      ads_watched: zod.number(),
+      ads_watched_today: zod.number(),
+      last_ad_reset_date: zod.string(),
+      wallet_balance: zod.number(),
+      daily_streak: zod.number(),
+      last_claimed_at: zod.string().nullable(),
+      total_daily_claims: zod.number(),
+      referral_code: zod.string(),
+      referred_by: zod.string().nullish(),
+    })
+    .optional(),
+  error: zod.string().optional(),
+  next_claim_at: zod.string().optional(),
+});
 
 /**
  * @summary Submit a withdrawal request
@@ -190,6 +234,23 @@ export const GetUserWithdrawalsResponseItem = zod.object({
 export const GetUserWithdrawalsResponse = zod.array(
   GetUserWithdrawalsResponseItem,
 );
+
+/**
+ * @summary Get daily reward statistics
+ */
+export const AdminGetDailyStatsHeader = zod.object({
+  "x-admin-password": zod.string(),
+});
+
+export const AdminGetDailyStatsResponse = zod.object({
+  total_claims: zod.number(),
+  top_streaks: zod.array(
+    zod.object({
+      username: zod.string(),
+      daily_streak: zod.number(),
+    }),
+  ),
+});
 
 /**
  * @summary Get all withdrawal requests
@@ -250,6 +311,9 @@ export const AdminGetUsersResponseItem = zod.object({
   ads_watched_today: zod.number(),
   last_ad_reset_date: zod.string(),
   wallet_balance: zod.number(),
+  daily_streak: zod.number(),
+  last_claimed_at: zod.string().nullable(),
+  total_daily_claims: zod.number(),
   referral_code: zod.string(),
   referred_by: zod.string().nullish(),
 });
@@ -276,6 +340,9 @@ export const AdminResetUserResponse = zod.object({
   ads_watched_today: zod.number(),
   last_ad_reset_date: zod.string(),
   wallet_balance: zod.number(),
+  daily_streak: zod.number(),
+  last_claimed_at: zod.string().nullable(),
+  total_daily_claims: zod.number(),
   referral_code: zod.string(),
   referred_by: zod.string().nullish(),
 });
