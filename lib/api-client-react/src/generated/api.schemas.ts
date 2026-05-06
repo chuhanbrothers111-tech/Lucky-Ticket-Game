@@ -15,6 +15,8 @@ export interface User {
   points: number;
   tickets: number;
   ads_watched: number;
+  ads_watched_today: number;
+  last_ad_reset_date: string;
   referral_code: string;
   referred_by?: string | null;
 }
@@ -33,6 +35,7 @@ export interface RegisterUserResponse {
 export interface WatchAdResponse {
   user: User;
   ticket_earned: boolean;
+  limit_reached: boolean;
 }
 
 export type DrawEntryResult =

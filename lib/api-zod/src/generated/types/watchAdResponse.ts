@@ -10,4 +10,5 @@ import type { User } from "./user";
 export interface WatchAdResponse {
   user: User;
   ticket_earned: boolean;
+  limit_reached: boolean;
 }

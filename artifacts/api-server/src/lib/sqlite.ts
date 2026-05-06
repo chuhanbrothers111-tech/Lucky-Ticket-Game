@@ -27,9 +27,11 @@ db.exec(`
   )
 `);
 
-// Migrations for referral columns — safe to run on existing databases
+// Migrations — safe to run on existing databases
 try { db.exec(`ALTER TABLE users ADD COLUMN referral_code TEXT`); } catch {}
 try { db.exec(`ALTER TABLE users ADD COLUMN referred_by TEXT`); } catch {}
+try { db.exec(`ALTER TABLE users ADD COLUMN ads_watched_today INTEGER NOT NULL DEFAULT 0`); } catch {}
+try { db.exec(`ALTER TABLE users ADD COLUMN last_ad_reset_date TEXT NOT NULL DEFAULT ''`); } catch {}
 
 // Generate codes for any existing users who don't have one yet
 const usersWithoutCode = db
@@ -59,9 +61,18 @@ export interface User {
   points: number;
   tickets: number;
   ads_watched: number;
+  ads_watched_today: number;
+  last_ad_reset_date: string;
   referral_code: string;
   referred_by: string | null;
 }
+
+// Returns today's date as "YYYY-MM-DD" in UTC
+function todayUTC(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export const DAILY_AD_LIMIT = 20;
 
 export function getOrCreateUser(username: string): User {
   const existing = db
@@ -119,8 +130,24 @@ export function registerUser(username: string, referralCode?: string): RegisterR
   return { user: newUser, is_new_user: true, bonus_applied };
 }
 
-export function watchAd(username: string): { user: User; ticket_earned: boolean } {
+export function watchAd(username: string): { user: User; ticket_earned: boolean; limit_reached: boolean } {
   const user = getOrCreateUser(username);
+  const today = todayUTC();
+
+  // Reset daily counter if it's a new day
+  if (user.last_ad_reset_date !== today) {
+    db.prepare(
+      "UPDATE users SET ads_watched_today = 0, last_ad_reset_date = ? WHERE username = ?"
+    ).run(today, username);
+    user.ads_watched_today = 0;
+    user.last_ad_reset_date = today;
+  }
+
+  // Enforce daily limit
+  if (user.ads_watched_today >= DAILY_AD_LIMIT) {
+    return { user, ticket_earned: false, limit_reached: true };
+  }
+
   let newPoints = user.points + 20;
   let newTickets = user.tickets;
   let ticket_earned = false;
@@ -132,11 +159,11 @@ export function watchAd(username: string): { user: User; ticket_earned: boolean 
   }
 
   db.prepare(
-    "UPDATE users SET points = ?, tickets = ?, ads_watched = ads_watched + 1 WHERE username = ?"
-  ).run(newPoints, newTickets, username);
+    "UPDATE users SET points = ?, tickets = ?, ads_watched = ads_watched + 1, ads_watched_today = ads_watched_today + 1, last_ad_reset_date = ? WHERE username = ?"
+  ).run(newPoints, newTickets, today, username);
 
   const updated = db.prepare("SELECT * FROM users WHERE username = ?").get(username) as User;
-  return { user: updated, ticket_earned };
+  return { user: updated, ticket_earned, limit_reached: false };
 }
 
 export function draw(username: string): { user: User; result: "won" | "lost" | "no_tickets" } {

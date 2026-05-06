@@ -66,6 +66,8 @@ export default function Home({ username, onLogout }: HomeProps) {
   const points = user?.points ?? 0;
   const tickets = user?.tickets ?? 0;
   const adsWatched = user?.ads_watched ?? 0;
+  const adsWatchedToday = user?.ads_watched_today ?? 0;
+  const dailyLimitReached = adsWatchedToday >= 20;
   const referralCode = user?.referral_code ?? "…";
 
   function copyReferralCode() {
@@ -110,13 +112,22 @@ export default function Home({ username, onLogout }: HomeProps) {
               </button>
             </div>
 
-            <p className="text-muted-foreground font-medium flex items-center justify-center gap-2 mt-2">
-              <Tv className="w-4 h-4" />
-              Watched:{" "}
-              <span data-testid="text-ads-watched" className="text-white font-bold">
-                {isLoading ? "…" : adsWatched}
-              </span>
-            </p>
+            <div className="flex items-center justify-center gap-3 mt-2 flex-wrap">
+              <p className="text-muted-foreground font-medium flex items-center gap-1.5">
+                <Tv className="w-4 h-4" />
+                Total:{" "}
+                <span data-testid="text-ads-watched" className="text-white font-bold">
+                  {isLoading ? "…" : adsWatched}
+                </span>
+              </p>
+              <span className="text-white/20">·</span>
+              <p className={`font-medium flex items-center gap-1.5 ${dailyLimitReached ? "text-red-400" : "text-muted-foreground"}`}>
+                Today:{" "}
+                <span data-testid="text-ads-today" className={`font-black tabular-nums ${dailyLimitReached ? "text-red-400" : "text-white"}`}>
+                  {isLoading ? "…" : `${adsWatchedToday} / 20`}
+                </span>
+              </p>
+            </div>
           </div>
 
           {/* Referral Code Card */}
@@ -215,10 +226,10 @@ export default function Home({ username, onLogout }: HomeProps) {
           <div className="space-y-4">
             {/* Watch Ad button — countdown + progress bar when active */}
             <motion.button
-              whileHover={!adSystem.isWatching && !isLoading ? { scale: 1.02 } : {}}
-              whileTap={!adSystem.isWatching && !isLoading ? { scale: 0.98 } : {}}
+              whileHover={!adSystem.isWatching && !isLoading && !dailyLimitReached ? { scale: 1.02 } : {}}
+              whileTap={!adSystem.isWatching && !isLoading && !dailyLimitReached ? { scale: 0.98 } : {}}
               onClick={adSystem.startAd}
-              disabled={adSystem.isWatching || isLoading}
+              disabled={adSystem.isWatching || isLoading || dailyLimitReached}
               className="w-full py-4 px-6 rounded-2xl bg-secondary border border-white/10 text-white font-bold text-lg flex items-center justify-center gap-2 transition-colors relative overflow-hidden disabled:cursor-not-allowed"
               data-testid="button-watch-ad"
             >
@@ -238,7 +249,11 @@ export default function Home({ username, onLogout }: HomeProps) {
 
               {/* Button label */}
               <span className="relative z-10 flex items-center gap-2">
-                {adSystem.isWatching ? (
+                {dailyLimitReached ? (
+                  <><Tv className="w-5 h-5 text-red-400/60" />
+                    <span className="text-red-400/80" data-testid="text-ad-limit">Daily limit reached — come back tomorrow!</span>
+                  </>
+                ) : adSystem.isWatching ? (
                   <>
                     <motion.div
                       animate={{ rotate: 360 }}
@@ -246,9 +261,7 @@ export default function Home({ username, onLogout }: HomeProps) {
                     >
                       <Tv className="w-5 h-5 text-accent" />
                     </motion.div>
-                    <span data-testid="text-ad-status">
-                      Watching Ad...
-                    </span>
+                    <span data-testid="text-ad-status">Watching Ad...</span>
                     <motion.span
                       key={adSystem.countdown}
                       initial={{ opacity: 0, y: -6 }}

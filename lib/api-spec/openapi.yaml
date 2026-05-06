@@ -220,6 +220,10 @@ components:
           type: integer
         ads_watched:
           type: integer
+        ads_watched_today:
+          type: integer
+        last_ad_reset_date:
+          type: string
         referral_code:
           type: string
         referred_by:
@@ -231,6 +235,8 @@ components:
         - points
         - tickets
         - ads_watched
+        - ads_watched_today
+        - last_ad_reset_date
         - referral_code
     RegisterUserBody:
       type: object
@@ -261,9 +267,12 @@ components:
           $ref: "#/components/schemas/User"
         ticket_earned:
           type: boolean
+        limit_reached:
+          type: boolean
       required:
         - user
         - ticket_earned
+        - limit_reached
     DrawEntry:
       type: object
       properties:

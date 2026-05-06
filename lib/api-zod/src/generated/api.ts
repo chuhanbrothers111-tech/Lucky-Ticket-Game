@@ -31,6 +31,8 @@ export const RegisterUserResponse = zod.object({
     points: zod.number(),
     tickets: zod.number(),
     ads_watched: zod.number(),
+    ads_watched_today: zod.number(),
+    last_ad_reset_date: zod.string(),
     referral_code: zod.string(),
     referred_by: zod.string().nullish(),
   }),
@@ -52,6 +54,8 @@ export const GetUserResponse = zod.object({
   points: zod.number(),
   tickets: zod.number(),
   ads_watched: zod.number(),
+  ads_watched_today: zod.number(),
+  last_ad_reset_date: zod.string(),
   referral_code: zod.string(),
   referred_by: zod.string().nullish(),
 });
@@ -71,10 +75,13 @@ export const WatchAdResponse = zod.object({
     points: zod.number(),
     tickets: zod.number(),
     ads_watched: zod.number(),
+    ads_watched_today: zod.number(),
+    last_ad_reset_date: zod.string(),
     referral_code: zod.string(),
     referred_by: zod.string().nullish(),
   }),
   ticket_earned: zod.boolean(),
+  limit_reached: zod.boolean(),
 });
 
 /**
@@ -92,6 +99,8 @@ export const DrawResponse = zod.object({
     points: zod.number(),
     tickets: zod.number(),
     ads_watched: zod.number(),
+    ads_watched_today: zod.number(),
+    last_ad_reset_date: zod.string(),
     referral_code: zod.string(),
     referred_by: zod.string().nullish(),
   }),
@@ -143,6 +152,8 @@ export const AdminGetUsersResponseItem = zod.object({
   points: zod.number(),
   tickets: zod.number(),
   ads_watched: zod.number(),
+  ads_watched_today: zod.number(),
+  last_ad_reset_date: zod.string(),
   referral_code: zod.string(),
   referred_by: zod.string().nullish(),
 });
@@ -166,6 +177,8 @@ export const AdminResetUserResponse = zod.object({
   points: zod.number(),
   tickets: zod.number(),
   ads_watched: zod.number(),
+  ads_watched_today: zod.number(),
+  last_ad_reset_date: zod.string(),
   referral_code: zod.string(),
   referred_by: zod.string().nullish(),
 });
